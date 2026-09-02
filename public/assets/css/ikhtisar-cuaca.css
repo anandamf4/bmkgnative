@@ -1,0 +1,321 @@
+/* Stylesheet for Ikhtisar Cuaca */
+.ikhtisar-page {
+    padding: 28px 0;
+    background-color: #f8fafc;
+}
+
+.ikhtisar-page-head {
+    text-align: center;
+    margin-bottom: 22px;
+}
+
+.ikhtisar-page-icon {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.ikhtisar-page-icon svg {
+    width: 54px;
+    height: 54px;
+}
+
+.ikhtisar-page-title-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.ikhtisar-page-line {
+    width: min(120px, 18vw);
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--primary-color, #2b5d9a), transparent);
+}
+
+.ikhtisar-page-title {
+    margin: 0;
+    font-size: clamp(1.15rem, 2.4vw, 1.55rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #1f3f67;
+    font-family: 'Outfit', sans-serif;
+}
+
+.ikhtisar-page-subtitle {
+    margin: 0;
+    color: #5b677a;
+    font-size: 0.95rem;
+}
+
+.ikhtisar-card-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 0 15px;
+}
+
+.ikhtisar-card {
+    background: #fff;
+    border: 1px solid #dfe6f1;
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(30, 60, 110, 0.08);
+    padding: 18px;
+}
+
+.ikhtisar-card-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.ikhtisar-card-media {
+    min-width: 0;
+}
+
+.ikhtisar-single-image,
+.ikhtisar-slider-outer,
+.ikhtisar-media-placeholder {
+    border-radius: 10px;
+    overflow: hidden;
+    background: #f4f7fb;
+    border: 1px solid #e3eaf3;
+}
+
+.ikhtisar-single-image {
+    margin: 0;
+}
+
+.ikhtisar-single-image img {
+    display: block;
+    width: 100%;
+    max-height: 520px;
+    object-fit: contain;
+    background: #f4f7fb;
+    margin: 0 auto;
+}
+
+.ikhtisar-media-placeholder {
+    min-height: 280px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #7a8799;
+    font-size: 0.95rem;
+}
+
+/* Slider & Scrollable Viewport Styles */
+.ikhtisar-slider {
+    position: relative;
+    width: 100%;
+}
+
+.ikhtisar-slider-outer {
+    width: 100%;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Hide scrollbars */
+.ikhtisar-slider-outer::-webkit-scrollbar {
+    display: none;
+}
+.ikhtisar-slider-outer {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.ikhtisar-slider-track {
+    display: flex;
+    width: 100%;
+}
+
+.ikhtisar-slider-item {
+    flex: 0 0 100%;
+    width: 100%;
+    position: relative;
+    background-color: #f4f7fb;
+}
+
+.ikhtisar-slider-item img {
+    display: block;
+    width: 100%;
+    max-height: 520px;
+    object-fit: contain;
+    background: #f4f7fb;
+    margin: 0 auto;
+}
+
+.ikhtisar-slider-item-badge {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    background-color: rgba(15, 23, 42, 0.75);
+    color: #ffffff;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Navigasi Button */
+.ikhtisar-slider-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(31, 63, 103, 0.82);
+    color: #fff;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    transition: all 0.2s;
+}
+
+.ikhtisar-slider-btn:hover {
+    background: rgba(31, 63, 103, 0.95);
+}
+
+.ikhtisar-slider-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.ikhtisar-slider-btn.prev-btn {
+    left: 10px;
+}
+
+.ikhtisar-slider-btn.next-btn {
+    right: 10px;
+}
+
+/* Dots indicator */
+.ikhtisar-slider-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.ikhtisar-slider-dot {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: 50%;
+    background: #c5d0df;
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.2s;
+}
+
+.ikhtisar-slider-dot.active {
+    background: #2b5d9a;
+    width: 20px;
+    border-radius: 4px;
+}
+
+/* Info Panel Styling */
+.ikhtisar-card-info {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.ikhtisar-badge {
+    display: inline-block;
+    align-self: flex-start;
+    background: linear-gradient(135deg, #2b5d9a, #1f6fbf);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.92rem;
+    line-height: 1.35;
+    padding: 10px 14px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(43, 93, 154, 0.22);
+}
+
+.ikhtisar-date {
+    display: flex;
+    align-items: center;
+    font-size: 0.92rem;
+    color: #5b677a;
+    margin: 0;
+}
+
+.ikhtisar-desc {
+    font-size: 0.96rem;
+    margin-bottom: 10px;
+    line-height: 1.65;
+    color: #2f3a4b;
+}
+
+.ikhtisar-info-box {
+    margin-top: auto;
+    background-color: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    color: #475569;
+}
+
+.ikhtisar-info-box p {
+    margin: 0;
+}
+
+.ikhtisar-empty-state {
+    padding: 60px 20px;
+    text-align: center;
+    color: #64748b;
+}
+
+.ikhtisar-empty-state p {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+@media (max-width: 900px) {
+    .ikhtisar-card-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .ikhtisar-single-image img,
+    .ikhtisar-slider-item img {
+        max-height: 420px;
+    }
+}
+
+@media (max-width: 640px) {
+    .ikhtisar-page-title-wrap {
+        gap: 10px;
+    }
+
+    .ikhtisar-page-line {
+        width: 48px;
+    }
+
+    .ikhtisar-card {
+        padding: 16px;
+    }
+
+    .ikhtisar-slider-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 1.2rem;
+    }
+}

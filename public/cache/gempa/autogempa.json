@@ -1,0 +1,16 @@
+{
+    "tanggal": "02 Sep 2026",
+    "jam": "07:04:55 WIB",
+    "datetime": "2026-09-02T00:04:55+00:00",
+    "coordinates": "-3.15,139.41",
+    "lintang": "3.15 LS",
+    "bujur": "139.41 BT",
+    "magnitude": "5.5",
+    "kedalaman": "100 km",
+    "wilayah": "Pusat gempa berada di darat 69 km Timur Laut Kobagma",
+    "potensi": "Gempa ini dirasakan untuk diteruskan pada masyarakat",
+    "dirasakan": "II-III Jayapura, II-III Wamena, II Yakuhimo",
+    "shakemap_file": "20260902070455.mmi.jpg",
+    "shakemap_url": "https:\/\/static.bmkg.go.id\/20260902070455.mmi.jpg",
+    "sumber": "BMKG (Badan Meteorologi, Klimatologi, dan Geofisika)"
+}

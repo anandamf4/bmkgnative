@@ -1,0 +1,34 @@
+{
+    "status": true,
+    "message": "Berhasil mengambil data dari cache.",
+    "timestamp": "2026-06-08 16:02:53",
+    "data": {
+        "source": "CACHE",
+        "cache_expired": 600,
+        "wilayah": "Jambi",
+        "peringatan": [
+            {
+                "kode": "CJI20260608004",
+                "tanggal": "2026-06-08",
+                "nomor": 4,
+                "pubDate": "Mon, 08 Jun 2026 15:27:00 +0700",
+                "headline": "Hujan Lebat disertai Petir di Jambi",
+                "event": "Hujan Lebat dan Petir",
+                "urgency": "Immediate",
+                "severity": "Moderate",
+                "certainty": "Observed",
+                "effective": "08 June 2026 pkl. 15:57 WIB",
+                "expires": "08 June 2026 pkl. 18:58 WIB",
+                "senderName": "Badan Meteorologi Klimatologi dan Geofisika",
+                "description": "Hujan lebat disertai petir akan terjadi pada 08 June 2026, 15:57 WIB di sebagian wilayah Jambi, khususnya di Berbak, Betara, Bram Itam, Danau Teluk, Dendang, Geragai, Kuala Betara, Kumpeh, Kumpeh Ulu, Maro Sebo, Mendahara, Mendahara Ulu, Muara Papalik, Muara Sabak Barat, Muara Sabak Timur, Nipah Panjang, Pelayangan, Pemayung, Pengabuan, Rantau Rasau, Seberang Kota, Sekernan, Senyerang, Sumay, Sungai Gelam, Taman Rajo, Tungkal Ilir.\n Kondisi ini berpotensi menimbulkan dampak berupa jarak pandang berkurang, angin kencang, dan banjir lokal.\n Masyarakat dihimbau untuk tetap waspada, mengurangi aktivitas di luar ruangan, serta mengambil langkah-langkah pencegahan yang diperlukan guna menjaga keselamatan.\n Kondisi diperkirakan dapat berlangsung hingga 08 June 2026, 18:58 WIB.",
+                "areaDesc": "Jambi",
+                "images": [
+                    "cache\/nowcast\/CJI20260608004_image0_cached.jpg",
+                    "cache\/nowcast\/CJI20260608004_image1_cached.jpg"
+                ],
+                "cap_url": "https:\/\/www.bmkg.go.id\/alerts\/nowcast\/id\/CJI20260608004_alert.xml",
+                "source": "CAP"
+            }
+        ]
+    }
+}

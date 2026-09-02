@@ -1,0 +1,16 @@
+{
+    "tanggal": "01 Jul 2026",
+    "jam": "07:31:36 WIB",
+    "datetime": "2026-07-01T00:31:36+00:00",
+    "coordinates": "-3.93,122.43",
+    "lintang": "3.93 LS",
+    "bujur": "122.43 BT",
+    "magnitude": "2.0",
+    "kedalaman": "5 km",
+    "wilayah": "Pusat gempa berada di darat 11 km barat laut Kendari",
+    "potensi": "Gempa ini dirasakan untuk diteruskan pada masyarakat",
+    "dirasakan": "II Kendari",
+    "shakemap_file": "20260701073136.mmi.jpg",
+    "shakemap_url": "https:\/\/static.bmkg.go.id\/20260701073136.mmi.jpg",
+    "sumber": "BMKG (Badan Meteorologi, Klimatologi, dan Geofisika)"
+}

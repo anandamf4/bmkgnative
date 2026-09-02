@@ -1,0 +1,604 @@
+/* =========================================================
+   CITRA SATELIT
+   ========================================================= */
+
+/* =========================================================
+   PAGE HEADER
+   ========================================================= */
+
+.sat-page-head {
+    text-align: center;
+    margin: -28px auto 28px;
+}
+
+.sat-page-icon {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.sat-page-icon svg {
+    width: 45px;
+    height: 45px;
+}
+
+.sat-page-title-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.sat-page-line {
+    width: min(120px, 18vw);
+    height: 2px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        #2b5d9a,
+        transparent
+    );
+}
+
+.sat-page-title {
+    margin: 0;
+    font-size: clamp(1.15rem, 2.4vw, 1.55rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #1f3f67;
+}
+
+.sat-page-subtitle {
+    margin: 0;
+    color: #5b677a;
+    font-size: 0.95rem;
+}
+
+/* =========================================================
+   GRID — 3 KOLOM DESKTOP
+   ========================================================= */
+
+.sat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-bottom: 20px;
+}
+
+/* =========================================================
+   CARD
+   ========================================================= */
+
+.sat-card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.98), #ffffff 95%);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 20px;
+    box-shadow: 0 16px 40px rgba(30, 60, 110, 0.08);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.sat-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 24px 56px rgba(30, 60, 110, 0.12);
+}
+
+/* =========================================================
+   CARD HEAD
+   ========================================================= */
+
+.sat-card-head {
+    padding: 18px 18px 10px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    background: rgba(240, 248, 255, 0.7);
+}
+
+.sat-card-label {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #edf4fd;
+    color: #2b5d9a;
+    font-size: 0.72rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.sat-card-title {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: #1f3f67;
+    line-height: 1.35;
+}
+
+/* =========================================================
+   CARD IMAGE + ZOOM HINT
+   ========================================================= */
+
+.sat-card-image-wrap {
+    position: relative;
+    background: linear-gradient(180deg, #eef6ff 0%, #f8fbff 100%);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    padding: 12px;
+    cursor: zoom-in;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    min-height: 180px;
+}
+
+.sat-card-image-wrap::before,
+.sat-card-image-wrap::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.sat-card-image-wrap::before {
+    content: "";
+    background: linear-gradient(135deg, rgba(255,255,255,0.76), rgba(244,247,251,0.92));
+}
+
+.sat-card-image-wrap::after {
+    content: "";
+    width: 34px;
+    height: 34px;
+    margin: auto;
+    border: 3px solid rgba(31,63,103,0.18);
+    border-top-color: #2b5d9a;
+    border-radius: 50%;
+    animation: sat-loader-spin 1s linear infinite;
+}
+
+.sat-card-image-wrap.loaded::before,
+.sat-card-image-wrap.loaded::after {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.sat-card-image {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    border-radius: 8px;
+    object-fit: contain;
+    transition: opacity 0.3s ease, transform 0.25s ease, filter 0.25s ease;
+    opacity: 0;
+}
+
+.sat-card-image-wrap.loaded .sat-card-image {
+    opacity: 1;
+}
+
+@keyframes sat-loader-spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.sat-zoom-hint {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    padding: 6px 10px;
+
+    border-radius: 999px;
+
+    background: rgba(31, 63, 103, 0.78);
+    backdrop-filter: blur(6px);
+
+    color: #ffffff;
+
+    font-size: 0.74rem;
+    font-weight: 700;
+
+    opacity: 0;
+
+    transition: opacity 0.2s ease, transform 0.2s ease;
+
+    pointer-events: none;
+
+    transform: translateY(4px);
+}
+
+.sat-zoom-hint svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    stroke: #ffffff;
+}
+
+.sat-card-image-wrap:hover .sat-zoom-hint {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.sat-card-image-wrap:hover .sat-card-image {
+    transform: scale(1.02);
+    filter: brightness(0.96);
+}
+
+/* =========================================================
+   CARD DESCRIPTION
+   ========================================================= */
+
+.sat-card-desc {
+    padding: 14px 18px 16px;
+    flex: 1;
+}
+
+.sat-card-desc p {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.75;
+    color: #334155;
+}
+
+.sat-card-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 16px 16px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: #2b5d9a;
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.sat-card-link:hover {
+    background: #214b7a;
+    transform: translateY(-1px);
+}
+
+/* =========================================================
+   TOOLBAR
+   ========================================================= */
+
+.sat-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    align-items: flex-end;
+    margin: 18px auto 24px;
+    max-width: 1180px;
+    padding: 22px;
+    background: linear-gradient(180deg, rgba(239, 246, 255, 0.98), #ffffff 92%);
+    border: 1px solid rgba(59, 130, 246, 0.16);
+    border-radius: 24px;
+    box-shadow: 0 18px 42px rgba(45, 71, 136, 0.08);
+}
+
+.sat-search-box,
+.sat-filter-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 240px;
+    width: 100%;
+    max-width: 420px;
+}
+
+.sat-search-box label,
+.sat-filter-box label {
+    color: #334155;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.sat-search-box input,
+.sat-filter-box select {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    border-radius: 16px;
+    background: #f8fbff;
+    color: #102a43;
+    font-size: 0.95rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.sat-search-box input:hover,
+.sat-filter-box select:hover {
+    background-color: #fff;
+}
+
+.sat-search-box input:focus,
+.sat-filter-box select:focus {
+    outline: none;
+    border-color: #2b5d9a;
+    background-color: #ffffff;
+    box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.12);
+}
+
+.sat-filter-box select {
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #475569 50%), linear-gradient(135deg, #475569 50%, transparent 50%);
+    background-position: calc(100% - 18px) calc(1em + 2px), calc(100% - 13px) calc(1em + 2px);
+    background-size: 8px 8px, 8px 8px;
+    background-repeat: no-repeat;
+}
+
+@media (max-width: 768px) {
+    .sat-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .sat-search-box,
+    .sat-filter-box {
+        max-width: none;
+    }
+}
+
+.sat-search-status {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto 18px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.16);
+    color: #0f172a;
+    font-size: 0.95rem;
+    display: none;
+    backdrop-filter: blur(8px);
+}
+
+.sat-search-status.is-visible {
+    display: block;
+}
+
+.sat-search-status.is-loading {
+    position: relative;
+    color: #1f2937;
+}
+
+.sat-search-status.is-loading::before {
+    content: "";
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(31, 41, 55, 0.2);
+    border-top-color: #1f2937;
+    border-radius: 50%;
+    animation: sat-loader-spin 0.8s linear infinite;
+}
+
+.sat-search-status span {
+    margin-left: 20px;
+}
+
+/* =========================================================
+   INFO BOX
+   ========================================================= */
+
+.sat-info-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: #eaf3fb;
+    border: 1px solid #cfe3f7;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: -20px;
+    color: #1f4f82;
+}
+
+.sat-info-box svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    stroke: #2b5d9a;
+}
+
+.sat-info-box p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.55;
+}
+
+/* =========================================================
+   LIGHTBOX
+   ========================================================= */
+
+.sat-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.sat-lightbox.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.sat-lightbox-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 18, 32, 0.88);
+    backdrop-filter: blur(4px);
+    cursor: zoom-out;
+}
+
+.sat-lightbox-inner {
+    position: relative;
+    z-index: 1;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    width: auto;
+    max-width: 98vw;
+    padding: 8px 8px 12px;
+    box-sizing: border-box;
+
+    max-height: 97vh;
+
+    transform: scale(0.95);
+    transition: transform 0.25s ease;
+}
+
+.sat-lightbox.is-open .sat-lightbox-inner {
+    transform: scale(1);
+}
+
+.sat-lightbox-close {
+    position: absolute;
+    top: -14px;
+    right: -14px;
+
+    width: 36px;
+    height: 36px;
+
+    border: none;
+    border-radius: 50%;
+
+    background: #ffffff;
+    color: #1f3f67;
+
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+
+    cursor: pointer;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+
+    transition: background 0.2s ease, transform 0.2s ease;
+
+    z-index: 2;
+}
+
+.sat-lightbox-close:hover {
+    background: #f0f4fa;
+    transform: scale(1.08);
+}
+
+.sat-lightbox-img-wrap {
+    width: auto;
+    max-width: 98vw;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #0e1825;
+    max-height: calc(97vh - 48px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sat-lightbox-img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(97vh - 90px);
+    width: auto;
+    height: auto;
+    border-radius: 12px;
+}
+
+.sat-lightbox-caption {
+    margin-top: 12px;
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 992px) {
+
+    .sat-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .sat-card-image-wrap {
+        padding: 8px;
+    }
+
+    /* Zoom hint selalu tampil di mobile karena tidak ada hover */
+    .sat-zoom-hint {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+}
+
+@media (max-width: 640px) {
+
+    .sat-page-title-wrap {
+        gap: 10px;
+    }
+
+    .sat-page-line {
+        width: 48px;
+    }
+
+    .sat-card-head {
+        padding: 12px 14px 8px;
+    }
+
+    .sat-card-desc {
+        padding: 12px 14px;
+    }
+
+    .sat-card-desc p {
+        font-size: 0.82rem;
+    }
+
+    .sat-lightbox-inner {
+        width: 96vw;
+    }
+
+    .sat-lightbox-close {
+        top: -10px;
+        right: -6px;
+    }
+
+}

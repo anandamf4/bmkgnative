@@ -1,0 +1,256 @@
+/* Stylesheet for Prakiraan Iklim */
+.iklim-page {
+    padding: 28px 0;
+    background-color: #f8fafc;
+}
+
+.iklim-page-head {
+    text-align: center;
+    margin-bottom: 22px;
+}
+
+.iklim-page-icon {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.iklim-page-icon svg {
+    width: 54px;
+    height: 54px;
+}
+
+.iklim-page-title-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.iklim-page-line {
+    width: min(120px, 18vw);
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--primary-color, #2b5d9a), transparent);
+}
+
+.iklim-page-title {
+    margin: 0;
+    font-size: clamp(1.15rem, 2.4vw, 1.55rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #1e293b;
+    font-family: 'Outfit', sans-serif;
+}
+
+.iklim-page-subtitle {
+    margin-bottom: -33px;
+    color: #64748b;
+    font-size: 0.95rem;
+}
+
+.iklim-grid {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.iklim-card {
+    background-color: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.iklim-card-header {
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 16px;
+}
+
+.iklim-card-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 6px 0;
+}
+
+.iklim-card-date {
+    font-size: 0.85rem;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.iklim-card-body {
+    position: relative;
+    width: 100%;
+}
+
+.iklim-empty-image {
+    padding: 60px;
+    text-align: center;
+    background-color: #f1f5f9;
+    border-radius: 8px;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.iklim-single-image {
+    width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+}
+
+.iklim-single-image img {
+    width: 100%;
+    max-height: 450px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+}
+
+/* Slider & Scroll Area Styling */
+.iklim-slider {
+    position: relative;
+    width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: visible; /* Untuk tombol navigasi melayang di luar atau pas tepi */
+}
+
+.iklim-slider-outer {
+    width: 100%;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 8px;
+}
+
+/* Sembunyikan Scrollbar default */
+.iklim-slider-outer::-webkit-scrollbar {
+    display: none;
+}
+.iklim-slider-outer {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+}
+
+.iklim-slider-track {
+    display: flex;
+    width: 100%;
+}
+
+.iklim-slider-item {
+    flex: 0 0 100%;
+    width: 100%;
+    position: relative;
+    background-color: #f8fafc;
+}
+
+.iklim-slider-item img {
+    width: 100%;
+    max-height: 450px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+}
+
+.iklim-slider-item-badge {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    background-color: rgba(15, 23, 42, 0.75);
+    color: #ffffff;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Tombol Navigasi */
+.iklim-slider-btn {
+    position: absolute;
+    top: 46%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 1px solid #cbd5e1;
+    font-size: 24px;
+    font-weight: bold;
+    color: #334155;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    z-index: 10;
+    transition: all 0.2s;
+}
+
+.iklim-slider-btn:hover {
+    background-color: #ffffff;
+    color: var(--primary-color, #2b5d9a);
+    border-color: var(--primary-color, #2b5d9a);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+.iklim-slider-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.iklim-slider-btn.prev-btn {
+    left: -20px;
+    padding-top: 0;
+    padding-bottom: 3px; 
+}
+
+.iklim-slider-btn.next-btn {
+    right: -20px;
+    padding-top: 0;
+    padding-bottom: 3px; 
+}
+
+/* Dots Indikator */
+.iklim-slider-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 0;
+    background-color: #ffffff;
+    border-top: 1px solid #f1f5f9;
+}
+
+.iklim-slider-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #cbd5e1;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.2s;
+}
+
+.iklim-slider-dot.active {
+    background-color: var(--primary-color, #2b5d9a);
+    width: 20px;
+    border-radius: 4px;
+}
+
+@media (max-width: 768px) {
+    .iklim-slider-btn.prev-btn {
+        left: 8px;
+    }
+    
+    .iklim-slider-btn.next-btn {
+        right: 8px;
+    }
+}

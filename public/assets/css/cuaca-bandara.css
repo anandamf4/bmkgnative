@@ -1,0 +1,489 @@
+/* =========================================================
+   HALAMAN CUACA BANDARA — GAYA PANEL LEMBUT
+   ========================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+    /* Latar & panel — biru-abu lembut, bukan navy pekat */
+    --cb-bg-deep: #eef2f8;
+    --cb-bg-mid: #f7f9fc;
+
+    --cb-panel: #ffffff;
+    --cb-panel-alt: #f3f6fb;
+    --cb-panel-border: #e2e8f2;
+
+    /* Panel gelap kecil (raw strip METAR/TAF) — dilembutkan, bukan hitam pekat */
+    --cb-dark-panel: #2b3648;
+    --cb-dark-panel-2: #323f54;
+
+    /* Aksen — versi muted, tidak neon */
+    --cb-amber: #c9975a;
+    --cb-amber-soft: rgba(201, 151, 90, 0.12);
+    --cb-amber-ink: #9c7038;
+
+    --cb-green: #6fac8b;
+    --cb-green-soft: rgba(111, 172, 139, 0.14);
+
+    --cb-cyan: #6fa3c4;
+    --cb-cyan-soft: rgba(111, 163, 196, 0.14);
+
+    --cb-ink: #33404f;
+    --cb-ink-soft: #4a5768;
+    --cb-muted: #8b96a8;
+
+    --cb-mono: 'JetBrains Mono', 'Roboto Mono', monospace;
+}
+
+.cb-page {
+    padding: 32px 0 56px;
+    background: linear-gradient(180deg, var(--cb-bg-mid) 0%, var(--cb-bg-deep) 100%);
+}
+
+.cb-page .container {
+    width: min(1180px, 92%);
+    margin: 0 auto;
+}
+
+/* =========================================================
+   HERO — STATION PLACARD
+   ========================================================= */
+
+.cb-hero {
+    position: relative;
+    overflow: hidden;
+
+    padding: 30px 32px;
+
+    border-radius: 32px;
+    border: 1px solid var(--cb-panel-border);
+
+    background: linear-gradient(155deg, #ffffff 0%, var(--cb-panel-alt) 100%);
+
+    color: var(--cb-ink);
+
+    box-shadow: 0 24px 48px rgba(85, 105, 135, 0.12);
+}
+
+.cb-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(90, 110, 140, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(90, 110, 140, 0.035) 1px, transparent 1px);
+    background-size: 26px 26px;
+    pointer-events: none;
+}
+
+.cb-hero-top {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    margin-bottom: 18px;
+}
+
+.cb-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+
+    padding: 6px 14px;
+
+    border-radius: 999px;
+    background: rgba(90, 110, 140, 0.06);
+    border: 1px solid rgba(90, 110, 140, 0.12);
+
+    font-family: var(--cb-mono);
+    font-size: 0.76rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--cb-muted);
+    text-transform: uppercase;
+}
+
+.cb-blip {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cb-muted);
+}
+
+.cb-blip.online {
+    background: var(--cb-green);
+    box-shadow: 0 0 8px rgba(111, 172, 139, 0.55);
+    animation: cb-blink 1.8s ease-in-out infinite;
+}
+
+.cb-blip.offline {
+    background: #d98080;
+    box-shadow: 0 0 8px rgba(217, 128, 128, 0.55);
+}
+
+@keyframes cb-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+.cb-hero-icao {
+    position: relative;
+
+    padding: 8px 18px;
+
+    border-radius: 14px;
+    border: 1px solid rgba(201, 151, 90, 0.45);
+    background: var(--cb-amber-soft);
+
+    font-family: var(--cb-mono);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--cb-amber-ink);
+}
+
+.cb-hero-title {
+    position: relative;
+    margin: 0 0 6px;
+    font-size: clamp(1.55rem, 2.8vw, 2.1rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--cb-ink);
+}
+
+.cb-hero-sub {
+    position: relative;
+    margin: 0 0 26px;
+    color: var(--cb-muted);
+    font-size: 0.94rem;
+}
+
+.cb-hero-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.cb-hero-stat {
+    padding: 14px 16px;
+
+    border-radius: 18px;
+    border: 1px solid var(--cb-panel-border);
+    background: rgba(255, 255, 255, 0.6);
+
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cb-hero-stat-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--cb-muted);
+}
+
+.cb-hero-stat-value {
+    font-family: var(--cb-mono);
+    font-size: 0.98rem;
+    font-weight: 500;
+    color: var(--cb-ink);
+}
+
+/* =========================================================
+   INSTRUMENT PANELS — METAR / TAF
+   ========================================================= */
+
+.cb-panels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+
+    margin-top: 20px;
+}
+
+.cb-panel {
+    padding: 24px;
+
+    border-radius: 28px;
+    border: 1px solid var(--cb-panel-border);
+    background: var(--cb-panel);
+
+    color: var(--cb-ink);
+
+    box-shadow: 0 14px 32px rgba(85, 105, 135, 0.08);
+}
+
+.cb-panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+
+    margin-bottom: 16px;
+}
+
+.cb-panel-head-left {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cb-panel-head-left h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--cb-ink);
+}
+
+.cb-panel-kind {
+    display: inline-flex;
+    align-self: flex-start;
+
+    padding: 3px 10px;
+
+    border-radius: 999px;
+    background: var(--cb-green-soft);
+    border: 1px solid rgba(111, 172, 139, 0.35);
+
+    font-family: var(--cb-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #4f8a6c;
+}
+
+.cb-panel-kind--taf {
+    background: var(--cb-cyan-soft);
+    border-color: rgba(111, 163, 196, 0.35);
+    color: #4c7c9c;
+}
+
+.cb-panel-time {
+    font-family: var(--cb-mono);
+    font-size: 0.8rem;
+    color: var(--cb-muted);
+    white-space: nowrap;
+}
+
+.cb-raw-strip {
+    padding: 16px 18px;
+
+    border-radius: 18px;
+    background: var(--cb-dark-panel);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+
+    font-family: var(--cb-mono);
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: #9fd6b8;
+
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+
+.cb-panel--taf .cb-raw-strip {
+    background: var(--cb-dark-panel-2);
+    color: #9cc7e0;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.cb-raw-loading {
+    color: #93a3b8;
+    font-style: italic;
+}
+
+.cb-taf-note {
+    margin: 14px 0 0;
+    font-size: 0.84rem;
+    line-height: 1.6;
+    color: var(--cb-muted);
+}
+
+/* =========================================================
+   DECODE GRID — Highlight nilai penting METAR
+   ========================================================= */
+
+.cb-decode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+
+    margin-top: 16px;
+}
+
+.cb-decode-item {
+    padding: 10px 12px;
+
+    border-radius: 16px;
+    background: var(--cb-panel-alt);
+    border: 1px solid var(--cb-panel-border);
+}
+
+.cb-decode-label {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cb-muted);
+}
+
+.cb-decode-value {
+    font-family: var(--cb-mono);
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--cb-ink);
+    white-space: normal;
+}
+
+/* =========================================================
+   GLOSSARY
+   ========================================================= */
+
+.cb-glossary {
+    margin-top: 20px;
+
+    padding: 26px;
+
+    border-radius: 32px;
+    background: var(--cb-panel);
+    border: 1px solid var(--cb-panel-border);
+
+    box-shadow: 0 14px 32px rgba(85, 105, 135, 0.06);
+}
+
+.cb-glossary-title {
+    margin: 0 0 18px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--cb-ink);
+}
+
+.cb-glossary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+
+    margin-bottom: 20px;
+}
+
+.cb-glossary-item {
+    padding: 18px;
+
+    border-radius: 22px;
+    background: var(--cb-panel-alt);
+    border: 1px solid var(--cb-panel-border);
+}
+
+.cb-glossary-tag {
+    display: inline-block;
+
+    padding: 3px 10px;
+    margin-bottom: 10px;
+
+    border-radius: 999px;
+    background: var(--cb-amber-soft);
+
+    font-family: var(--cb-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--cb-amber-ink);
+}
+
+.cb-glossary-item p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.65;
+    color: var(--cb-ink-soft);
+}
+
+.cb-glossary-item strong {
+    color: var(--cb-ink);
+}
+
+.cb-glossary-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 11px 20px;
+
+    border-radius: 999px;
+    background: var(--cb-ink);
+    color: #fff;
+
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.cb-glossary-link:hover {
+    background: #26303c;
+    transform: translateX(2px);
+    color: #fff;
+}
+
+.cb-glossary-link svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 900px) {
+
+    .cb-hero-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cb-panels {
+        grid-template-columns: 1fr;
+    }
+
+    .cb-glossary-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+@media (max-width: 640px) {
+
+    .cb-page {
+        padding: 20px 0 40px;
+    }
+
+    .cb-hero {
+        padding: 22px 20px;
+        border-radius: 26px;
+    }
+
+    .cb-hero-top {
+        flex-wrap: wrap;
+    }
+
+    .cb-hero-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .cb-panel {
+        padding: 18px;
+        border-radius: 22px;
+    }
+
+    .cb-glossary {
+        padding: 20px;
+        border-radius: 24px;
+    }
+
+}

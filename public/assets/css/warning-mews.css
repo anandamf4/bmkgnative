@@ -1,0 +1,978 @@
+/* =========================================================
+   PERINGATAN DINI CUACA — BMKG NOWCASTING
+   Mengikuti gaya prakiraan-cuaca.css
+   ========================================================= */
+
+/* =========================================================
+   RESET & GLOBAL
+   ========================================================= */
+
+   *,
+   *::before,
+   *::after {
+       box-sizing: border-box;
+   }
+   
+   html,
+   body {
+       margin: 0;
+       padding: 0;
+       overflow-x: hidden;
+   }
+   
+   img {
+       max-width: 100%;
+       display: block;
+   }
+   
+   .warning-page {
+       width: 100%;
+       border-radius: 20px;
+       min-height: 10vh;
+       overflow-x: hidden;
+       background:
+           linear-gradient(
+               to bottom,
+               #fef4f4 0%,
+               #fdf8f8 100%
+           );
+   }
+   
+   /* =========================================================
+      CONTAINER
+      ========================================================= */
+   
+   .warning-page .container {
+       width: 100%;
+       max-width: 1180px;
+       margin: 0 auto;
+       padding-left: 16px;
+       padding-right: 16px;
+   }
+   
+   /* =========================================================
+      HERO
+      ========================================================= */
+   
+   .warning-hero {
+       position: relative;
+       overflow: hidden;
+       padding: 24px 0 20px;
+       background:
+           linear-gradient(
+               135deg,
+               #9f2f2f 0%,
+               #bc4a4a 55%,
+               #db6f6f 100%
+           );
+       border-radius: 20px;
+       color: #ffffff;
+       box-shadow: 0 10px 24px rgba(117, 31, 31, 0.10);
+   }
+   
+   .warning-hero::before {
+       content: "";
+       position: absolute;
+       inset: 0;
+       background:
+           radial-gradient(
+               circle at top right,
+               rgba(255,255,255,0.14),
+               transparent 34%
+           );
+       pointer-events: none;
+   }
+   
+   .warning-hero .container {
+       position: relative;
+       z-index: 2;
+   }
+   
+   /* =========================================================
+      HERO CONTENT
+      ========================================================= */
+   
+   .hero-wrapper {
+       position: relative;
+   }
+   
+   .hero-content {
+       position: relative;
+       z-index: 2;
+       width: 100%;
+       max-width: 920px;
+       padding-left: 12px;
+   }
+   
+   /* =========================================================
+      HERO BADGE
+      ========================================================= */
+   
+   .hero-badge {
+       display: inline-flex;
+       align-items: center;
+       gap: 10px;
+       padding: 7px 14px;
+       margin-bottom: 14px;
+       border-radius: 999px;
+       background: rgba(255,255,255,0.12);
+       border: 1px solid rgba(255,255,255,0.10);
+       backdrop-filter: blur(10px);
+       font-size: 0.78rem;
+       font-weight: 600;
+       color: #ffffff;
+   }
+   
+   .hero-badge.online {
+       background: rgba(34, 197, 94, 0.15);
+   }
+   
+   .hero-badge.online .badge-dot {
+       background: #22c55e;
+       box-shadow: 0 0 10px #22c55e;
+   }
+   
+   .hero-badge.offline {
+       background: rgba(239, 68, 68, 0.15);
+   }
+   
+   .hero-badge.offline .badge-dot {
+       background: #ef4444;
+       box-shadow: 0 0 10px #ef4444;
+   }
+   
+   .badge-dot {
+       width: 8px;
+       height: 8px;
+       flex-shrink: 0;
+       border-radius: 50%;
+       background: #ffcb80;
+       box-shadow: 0 0 10px rgba(255, 203, 128, 0.9);
+   }
+   
+   /* =========================================================
+      HERO TITLE
+      ========================================================= */
+   
+   .hero-title {
+       margin: 0;
+       font-size: clamp(1.9rem, 2.5vw, 2.2rem);
+       font-weight: 800;
+       line-height: 1.15;
+       letter-spacing: -1px;
+       color: #ffffff;
+       word-break: break-word;
+   }
+   
+   .hero-title span {
+       display: block;
+       opacity: 0.95;
+   }
+   
+   /* =========================================================
+      HERO META
+      ========================================================= */
+   
+   .hero-meta-wrapper {
+       display: flex;
+       flex-wrap: wrap;
+       align-items: stretch;
+       gap: 16px;
+       width: 100%;
+       margin-top: 18px;
+   }
+   
+   .hero-meta-card {
+       flex: 1 1 260px;
+       min-width: 0;
+       display: flex;
+       align-items: center;
+       gap: 14px;
+       padding: 14px 18px;
+       border-radius: 18px;
+       background: rgba(255,255,255,0.12);
+       border: 1px solid rgba(255,255,255,0.10);
+       backdrop-filter: blur(10px);
+       transition:
+           transform 0.25s ease,
+           background 0.25s ease;
+   }
+   
+   .hero-meta-card:hover {
+       transform: translateY(-2px);
+       background: rgba(255,255,255,0.15);
+   }
+   
+   .hero-meta-icon {
+       width: 42px;
+       height: 42px;
+       flex-shrink: 0;
+       display: flex;
+       align-items: center;
+       justify-content: center;
+       border-radius: 14px;
+       background: rgba(255,255,255,0.16);
+       font-size: 1rem;
+   }
+   
+   .hero-meta-content {
+       min-width: 0;
+       display: flex;
+       flex-direction: column;
+       gap: 4px;
+   }
+   
+   .hero-meta-label {
+       font-size: 0.72rem;
+       font-weight: 700;
+       letter-spacing: 0.5px;
+       text-transform: uppercase;
+       color: rgba(255,255,255,0.72);
+   }
+   
+   .hero-meta-value,
+   .hero-meta-text {
+       font-size: 0.9rem;
+       font-weight: 600;
+       line-height: 1.5;
+       word-break: break-word;
+       color: #ffffff;
+   }
+   
+   .hero-meta-value strong {
+       font-weight: 600;
+   }
+   
+   .hero-circle {
+       position: absolute;
+       border-radius: 50%;
+       background: rgba(255,255,255,0.06);
+       filter: blur(2px);
+   }
+   
+   .hero-circle-1 {
+       width: 180px;
+       height: 180px;
+       top: -80px;
+       right: 10%;
+   }
+   
+   .hero-circle-2 {
+       width: 120px;
+       height: 120px;
+       bottom: -40px;
+       right: 25%;
+   }
+   
+   .hero-circle-3 {
+       width: 80px;
+       height: 80px;
+       top: 40px;
+       right: 40%;
+   }
+   
+   .hero-grid {
+       position: absolute;
+       top: 0;
+       right: 0;
+       width: 40%;
+       height: 100%;
+       opacity: 0.05;
+       background-image:
+           linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px),
+           linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px);
+       background-size: 24px 24px;
+   }
+   
+   /* =========================================================
+      CONTENT
+      ========================================================= */
+   
+   .warning-content {
+       width: 100%;
+       padding: 24px 0 30px;
+   }
+   
+   /* =========================================================
+      LOADING
+      ========================================================= */
+   
+   .loading-warning {
+       width: 100%;
+       display: flex;
+       flex-direction: column;
+       align-items: center;
+       justify-content: center;
+       text-align: center;
+       padding: 90px 20px;
+   }
+   
+   .spinner {
+       width: 52px;
+       height: 52px;
+       margin-bottom: 18px;
+       border-radius: 50%;
+       border: 5px solid #f3d8d8;
+       border-top-color: #bc4a4a;
+       animation: spin 1s linear infinite;
+   }
+   
+   @keyframes spin {
+       to { transform: rotate(360deg); }
+   }
+   
+   .loading-warning p {
+       margin: 0;
+       text-align: center;
+       color: #5c6d81;
+       font-size: 0.92rem;
+   }
+   
+   /* =========================================================
+      ERROR
+      ========================================================= */
+   
+   .error-warning {
+       display: flex;
+       align-items: center;
+       gap: 16px;
+       padding: 22px;
+       border-radius: 20px;
+       background: #fff1f1;
+       border: 1px solid #f6d0d0;
+       color: #9b3434;
+   }
+   
+   .error-icon {
+       font-size: 1.8rem;
+       flex-shrink: 0;
+   }
+   
+   .error-content h3 {
+       margin: 0 0 4px;
+       font-size: 1rem;
+       font-weight: 700;
+   }
+   
+   .error-content p {
+       margin: 0;
+       font-size: 0.9rem;
+   }
+   
+   /* =========================================================
+      AMAN CARD
+      ========================================================= */
+   
+   .aman-card {
+       width: 100%;
+       padding: 56px 24px;
+       border-radius: 24px;
+       background: #f0fdf4;
+       border: 1px solid #bbf7d0;
+       text-align: center;
+       margin-bottom: 20px;
+   }
+   
+   .aman-icon {
+       font-size: 3rem;
+       margin-bottom: 18px;
+   }
+   
+   .aman-card h3 {
+       margin: 0 0 12px;
+       font-size: 1.4rem;
+       font-weight: 800;
+       color: #166534;
+   }
+   
+   .aman-card p {
+       margin: 0 auto 18px;
+       max-width: 480px;
+       font-size: 0.95rem;
+       line-height: 1.7;
+       color: #15803d;
+   }
+   
+   .aman-meta {
+       display: inline-block;
+       padding: 8px 18px;
+       border-radius: 999px;
+       background: #dcfce7;
+       border: 1px solid #bbf7d0;
+       font-size: 0.78rem;
+       font-weight: 600;
+       color: #166534;
+   }
+   
+   /* =========================================================
+      WARNING CARD — UTAMA
+      ========================================================= */
+   
+   .warning-card {
+       width: 100%;
+       border-radius: 24px;
+       background: #ffffff;
+       border: 1px solid #f0c4c4;
+       box-shadow: 0 8px 32px rgba(159, 47, 47, 0.08);
+       overflow: hidden;
+       margin-bottom: 20px;
+   }
+   
+   /* =========================================================
+      WARNING CARD HEADER
+      ========================================================= */
+   
+   .warning-card-header {
+       padding: 24px 28px 20px;
+       border-bottom: 1px solid #fde8e8;
+       display: flex;
+       align-items: flex-start;
+       justify-content: space-between;
+       gap: 20px;
+       background: #fffafa;
+   }
+   
+   .warning-header-left {
+       flex: 1;
+       min-width: 0;
+   }
+   
+   .warning-header-right {
+       flex-shrink: 0;
+       display: flex;
+       align-items: center;
+   }
+   
+   /* =========================================================
+      BADGE SEVERITY
+      ========================================================= */
+   
+   .warning-badge {
+       display: inline-flex;
+       align-items: center;
+       gap: 8px;
+       padding: 6px 14px;
+       border-radius: 15px;
+       font-size: 0.8rem;
+       font-weight: 700;
+       margin-bottom: 14px;
+   }
+   
+   .badge-icon {
+       font-size: 1rem;
+       line-height: 1;
+   }
+   
+   .badge-extreme {
+       background: #fee2e2;
+       border: 1px solid #fca5a5;
+       color: #991b1b;
+   }
+   
+   .badge-severe {
+       background: #ffedd5;
+       border: 1px solid #fdba74;
+       color: #9a3412;
+   }
+   
+   .badge-moderate {
+       background: #fef9c3;
+       border: 1px solid #fde047;
+       color: #713f12;
+   }
+   
+   .badge-minor {
+       background: #dbeafe;
+       border: 1px solid #93c5fd;
+       color: #1e3a8a;
+   }
+   
+   .badge-warning {
+       background: #ffedd5;
+       border: 1px solid #fdba74;
+       color: #9a3412;
+   }
+   
+   /* =========================================================
+      HEADLINE
+      ========================================================= */
+   
+   .warning-headline {
+       margin: 0 0 12px;
+       font-size: 1.3rem;
+       font-weight: 800;
+       line-height: 1.35;
+       color: #21344d;
+       word-break: break-word;
+   }
+   
+   .warning-badge-row {
+       display: flex;
+       align-items: center;
+       gap: 12px;
+       margin-bottom: 0;
+       flex-wrap: wrap;
+   }
+   
+   .warning-badge-row .warning-badge {
+       margin-bottom: 0;
+   }
+   
+   /* =========================================================
+      KODE PERINGATAN
+      ========================================================= */
+   
+   .warning-kode {
+       display: inline-flex;
+       align-items: center;
+       gap: 8px;
+       padding: 6px 14px;
+       border-radius: 15px;
+       background: #f5f0ff;
+       border: 1px solid #e0d5fa;
+   }
+   
+   .kode-label {
+       font-size: 0.72rem;
+       font-weight: 700;
+       letter-spacing: 0.5px;
+       text-transform: uppercase;
+       color: #6b4fb3;
+   }
+   
+   .kode-value {
+       font-size: 0.82rem;
+       font-weight: 700;
+       font-family: monospace;
+       color: #4c37a0;
+   }
+   
+   /* =========================================================
+      NOMOR PERINGATAN
+      ========================================================= */
+   
+   .warning-nomor {
+       width: 45px;
+       height: 45px;
+       border-radius: 50%;
+       background: #fef2f2;
+       border: 2px solid #fca5a5;
+       display: flex;
+       align-items: center;
+       justify-content: center;
+   }
+   
+   .nomor-value {
+       font-size: 1.4rem;
+       font-weight: 800;
+       color: #dc2626;
+       line-height: 1;
+   }
+   
+   /* =========================================================
+      WARNING CARD SECTION
+      ========================================================= */
+   
+   .warning-card-section {
+       padding: 16px 28px;
+       border-bottom: 1px solid #fde8e8;
+   }
+   
+   .warning-card-section:last-child {
+       border-bottom: none;
+   }
+   
+   /* =========================================================
+      SECTION LABEL
+      ========================================================= */
+   
+   .section-label {
+       display: flex;
+       align-items: center;
+       gap: 8px;
+       font-size: 0.75rem;
+       font-weight: 700;
+       letter-spacing: 0.5px;
+       text-transform: uppercase;
+       color: #6b7c90;
+       margin-bottom: 10px;
+   }
+   
+   .section-dot {
+       width: 8px;
+       height: 8px;
+       border-radius: 50%;
+       background: #f87171;
+       flex-shrink: 0;
+   }
+   
+   /* =========================================================
+      WAKTU BERLAKU
+      ========================================================= */
+   
+   .warning-waktu-row {
+       display: flex;
+       align-items: flex-end;
+       flex-wrap: wrap;
+       gap: 16px;
+   }
+   
+   .waktu-item {
+       display: flex;
+       flex-direction: column;
+       gap: 4px;
+   }
+   
+   .waktu-label {
+       font-size: 0.72rem;
+       font-weight: 700;
+       letter-spacing: 0.4px;
+       text-transform: uppercase;
+       color: #8a9cb0;
+   }
+   
+   .waktu-value {
+       font-size: 0.95rem;
+       font-weight: 700;
+       color: #21344d;
+   }
+   
+   .waktu-divider {
+       font-size: 1.2rem;
+       color: #bc4a4a;
+       font-weight: 700;
+       flex-shrink: 0;
+   }
+   
+   /* =========================================================
+      NOWCAST IMAGES
+      ========================================================= */
+   
+   .nowcast-images {
+       padding: 20px 28px;
+       border-bottom: 1px solid #fde8e8;
+   }
+   
+   .nowcast-images-label {
+       display: flex;
+       align-items: center;
+       gap: 8px;
+       font-size: 0.75rem;
+       font-weight: 700;
+       letter-spacing: 0.5px;
+       text-transform: uppercase;
+       color: #6b7c90;
+       margin-bottom: 16px;
+   }
+   
+   .images-label-dot {
+       width: 8px;
+       height: 8px;
+       border-radius: 50%;
+       background: #f87171;
+       flex-shrink: 0;
+   }
+   
+   .nowcast-images-grid {
+       display: grid;
+       grid-template-columns: 1fr 1fr;
+       gap: 16px;
+       align-items: start;
+   }
+   
+   /* =========================================================
+      NOWCAST IMAGE WRAP
+      ========================================================= */
+   
+   .nowcast-image-wrap {
+       position: relative;
+       border-radius: 16px;
+       overflow: hidden;
+       border: 1px solid #fde8e8;
+       background: #f8fafc;
+   }
+   
+   .nowcast-image-wrap img {
+       width: 100%;
+       height: auto;
+       display: block;
+       vertical-align: top;
+       opacity: 1;
+       transition: opacity 0.2s ease;
+   }
+   
+   .nowcast-image-wrap:hover img {
+       opacity: 0.97;
+   }
+   
+   /* =========================================================
+      IMAGE LOADER STATE
+      ========================================================= */
+   
+   .nowcast-image-loader {
+       position: absolute;
+       inset: 0;
+       display: none;
+       align-items: center;
+       justify-content: center;
+       background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+       background-size: 200% 100%;
+       animation: shimmer 1.2s ease-in-out infinite;
+       pointer-events: none;
+       min-height: 180px;
+   }
+   
+   .nowcast-image-wrap.loading .nowcast-image-loader {
+       display: flex;
+   }
+   
+   .nowcast-image-wrap.loading img {
+       opacity: 0;
+   }
+   
+   @keyframes shimmer {
+       0%   { background-position: 200% 0; }
+       100% { background-position: -200% 0; }
+   }
+   
+   .loader-dot {
+       display: none;
+   }
+   
+   /* =========================================================
+      IMAGE ERROR STATE
+      ========================================================= */
+   
+   .nowcast-image-wrap.img-error {
+       background: #fff1f1;
+       border-color: #fca5a5;
+   }
+   
+   .nowcast-image-wrap.img-error img {
+       display: none;
+   }
+   
+   .nowcast-image-wrap.img-error::after {
+       content: "Gagal memuat gambar";
+       position: absolute;
+       inset: 0;
+       display: flex;
+       align-items: center;
+       justify-content: center;
+       color: #991b1b;
+       font-size: 0.92rem;
+       font-weight: 700;
+   }
+   
+   /* =========================================================
+      DESKRIPSI
+      ========================================================= */
+   
+   .warning-desc-section {
+       padding-bottom: 12px;
+   }
+   
+   .warning-desc-full {
+       padding-left: 16px;
+       margin: 0;
+       font-size: 0.95rem;
+       line-height: 1.65;
+       color: #344558;
+       word-break: break-word;
+   }
+   
+   .warning-desc-full p {
+       margin: 0 0 6px;
+   }
+   
+   .warning-desc-full p:last-child {
+       margin-bottom: 0;
+   }
+   
+   .warning-desc-full .desc-para:first-child {
+       margin-top: 0;
+   }
+   
+   .warning-desc-full .desc-para:last-child,
+   .warning-desc-full .desc-wilayah-list:last-child {
+       margin-bottom: 0;
+   }
+   
+   /* =========================================================
+      DESKRIPSI — FORMAT TERSTRUKTUR
+      ========================================================= */
+   
+   .desc-para {
+       margin: 0 0 10px;
+       font-size: 0.95rem;
+       line-height: 1.75;
+       color: #344558;
+   }
+   
+   .desc-meluas {
+       margin: 16px 0 10px;
+       font-size: 0.92rem;
+       line-height: 1.7;
+       color: #6b7c90;
+       font-style: italic;
+   }
+   
+   .desc-wilayah-list {
+       display: flex;
+       flex-direction: column;
+       gap: 8px;
+       margin: 4px 0;
+       padding: 14px 16px;
+       border-radius: 12px;
+       background: #fef9f9;
+       border: 1px solid #fde8e8;
+   }
+   
+   .desc-wilayah-item {
+       display: flex;
+       align-items: baseline;
+       gap: 8px;
+       font-size: 0.92rem;
+       line-height: 1.6;
+   }
+   
+   .desc-wilayah-nama {
+       font-weight: 700;
+       color: #21344d;
+       flex-shrink: 0;
+       min-width: 180px;
+   }
+   
+   .desc-wilayah-isi {
+       color: #344558;
+   }
+   
+   /* =========================================================
+      AREA
+      ========================================================= */
+   
+   .warning-area {
+       font-size: 0.9rem;
+       line-height: 1.7;
+       color: #344558;
+       padding: 14px 16px;
+       border-radius: 12px;
+       background: #fef2f2;
+       border: 1px solid #fde8e8;
+   }
+   
+   /* =========================================================
+      CARD FOOTER
+      ========================================================= */
+   
+   .warning-card-footer {
+       padding: 16px 28px;
+       background: #fffafa;
+       border-top: 1px solid #fde8e8;
+       display: flex;
+       align-items: center;
+       justify-content: space-between;
+       flex-wrap: wrap;
+       gap: 12px;
+   }
+   
+   .footer-sender {
+       display: flex;
+       align-items: center;
+       gap: 8px;
+       font-size: 0.85rem;
+       font-weight: 600;
+       color: #48627f;
+   }
+   
+   .footer-icon {
+       font-size: 0.9rem;
+   }
+   
+   .footer-source {
+       display: flex;
+       align-items: center;
+       gap: 8px;
+       font-size: 0.78rem;
+       font-weight: 600;
+       color: #8a9cb0;
+   }
+   
+   .source-dot {
+       width: 8px;
+       height: 8px;
+       border-radius: 50%;
+       flex-shrink: 0;
+   }
+   
+   .source-dot--green {
+       background: #22c55e;
+       box-shadow: 0 0 6px rgba(34, 197, 94, 0.5);
+   }
+   
+   .source-dot--amber {
+       background: #f59e0b;
+       box-shadow: 0 0 6px rgba(245, 158, 11, 0.5);
+   }
+   
+   /* =========================================================
+      INFO NOWCAST
+      ========================================================= */
+   
+   .info-nowcast {
+       margin-top: 8px;
+   }
+   
+   .info-nowcast-inner {
+       display: flex;
+       align-items: flex-start;
+       gap: 16px;
+       padding: 20px 24px;
+       border-radius: 20px;
+       background: #f0f7ff;
+       border: 1px solid #bfdbfe;
+   }
+   
+   .info-nowcast-icon {
+       font-size: 1.6rem;
+       flex-shrink: 0;
+       margin-top: 2px;
+   }
+   
+   .info-nowcast-content h4 {
+       margin: 0 0 8px;
+       font-size: 0.95rem;
+       font-weight: 700;
+       color: #1e3a8a;
+   }
+   
+   .info-nowcast-content p {
+       margin: 0;
+       font-size: 0.88rem;
+       line-height: 1.7;
+       color: #1d4ed8;
+   }
+   
+   .info-nowcast-content strong {
+       font-weight: 700;
+   }
+   
+   /* =========================================================
+      ANIMATION
+      ========================================================= */
+   
+   .fade-in {
+       animation: fadeIn 0.45s ease;
+   }
+   
+   @keyframes fadeIn {
+       from {
+           opacity: 0;
+           transform: translateY(12px);
+       }
+       to {
+           opacity: 1;
+           transform: translateY(0);
+       }
+   }
+   

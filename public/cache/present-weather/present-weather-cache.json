@@ -1,0 +1,38 @@
+{
+    "15.71.01.1001": {
+        "data": {
+            "status": 200,
+            "data": {
+                "lokasi": {
+                    "lon": 103.57677427679968,
+                    "lat": -1.6155703062524718,
+                    "adm1": "15",
+                    "adm2": "15.71",
+                    "adm3": "15.71.01",
+                    "adm4": "15.71.01.1001",
+                    "provinsi": "Jambi",
+                    "kotkab": "Kota Jambi",
+                    "kecamatan": "Telanaipura",
+                    "desa": "Simpang IV Sipin"
+                },
+                "cuaca": {
+                    "weather": 1,
+                    "weather_desc": "Cerah",
+                    "weather_desc_en": "Sunny",
+                    "image": "https:\/\/api-apps.bmkg.go.id\/storage\/icon\/cuaca\/cerah-am.svg",
+                    "datetime": "2026-09-02T02:00:00.000Z",
+                    "local_datetime": "2026-09-02 09:00:00",
+                    "t": 30,
+                    "tcc": 3,
+                    "wd_deg": 139,
+                    "wd": "SE",
+                    "ws": 14.9,
+                    "hu": 64,
+                    "vs": 10993,
+                    "vs_text": "> 10 km"
+                }
+            }
+        },
+        "cached_at": 1788314814
+    }
+}

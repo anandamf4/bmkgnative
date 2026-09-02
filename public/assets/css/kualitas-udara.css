@@ -1,0 +1,514 @@
+/* =========================================================
+   HALAMAN KUALITAS UDARA — REDESIGN
+   ========================================================= */
+
+:root {
+    --ku-blue-900: #0f2f52;
+    --ku-blue-700: #1f4f82;
+    --ku-blue-500: #2b6cb0;
+    --ku-blue-100: #e8f1fb;
+    --ku-ink: #1a2436;
+    --ku-muted: #5c6b80;
+    --ku-border: #e1e8f2;
+
+    --ku-baik: #16a34a;
+    --ku-sedang: #2563eb;
+    --ku-tidak-sehat: #d97706;
+    --ku-sangat-tidak-sehat: #dc2626;
+    --ku-berbahaya: #6b21a8;
+}
+
+.ku-page {
+    padding: 0;
+}
+
+.ku-page .container {
+    width: min(1180px, 100%);
+    margin: 0 auto;
+}
+
+/* =========================================================
+   HERO
+   ========================================================= */
+
+.ku-hero {
+    position: relative;
+    overflow: hidden;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
+    align-items: center;
+    gap: 32px;
+
+    padding: 34px 36px;
+
+    border-radius: 24px;
+
+    background: linear-gradient(135deg, var(--ku-blue-900) 0%, var(--ku-blue-700) 55%, var(--ku-blue-500) 100%);
+    color: #fff;
+}
+
+.ku-hero::after {
+    content: "";
+    position: absolute;
+    top: -60px;
+    right: -60px;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.14), transparent 70%);
+    pointer-events: none;
+}
+
+.ku-hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 6px 14px;
+    margin-bottom: 16px;
+
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ku-hero-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6);
+    animation: ku-pulse 2s infinite;
+}
+
+@keyframes ku-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); }
+    70% { box-shadow: 0 0 0 8px rgba(74, 222, 128, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+}
+
+.ku-hero-title {
+    margin: 0 0 12px;
+    font-size: clamp(1.9rem, 3.2vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.ku-hero-subtitle {
+    margin: 0 0 24px;
+    max-width: 480px;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: rgba(255,255,255,0.82);
+}
+
+.ku-selector {
+    display: grid;
+    gap: 8px;
+    max-width: 280px;
+}
+
+.ku-selector label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: rgba(255,255,255,0.75);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.ku-select-wrap {
+    position: relative;
+}
+
+.ku-select-wrap select {
+    width: 100%;
+    padding: 12px 40px 12px 16px;
+
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.28);
+
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+
+    font-size: 0.95rem;
+    font-weight: 600;
+
+    appearance: none;
+    cursor: pointer;
+}
+
+.ku-select-wrap select option {
+    color: #1a2436;
+}
+
+.ku-select-arrow {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    pointer-events: none;
+    color: rgba(255,255,255,0.8);
+}
+
+/* =========================================================
+   GAUGE
+   ========================================================= */
+
+.ku-hero-gauge {
+    position: relative;
+    z-index: 1;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.ku-gauge-ring {
+    --pct: 0;
+    --gauge-color: #4ade80;
+
+    width: 176px;
+    height: 176px;
+
+    border-radius: 50%;
+
+    display: grid;
+    place-items: center;
+
+    background: conic-gradient(var(--gauge-color) calc(var(--pct) * 1%), rgba(255,255,255,0.14) 0);
+
+    transition: background 0.5s ease;
+}
+
+.ku-gauge-inner {
+    width: 140px;
+    height: 140px;
+
+    border-radius: 50%;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    background: rgba(15, 47, 82, 0.55);
+    backdrop-filter: blur(6px);
+}
+
+.ku-gauge-value {
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.ku-gauge-unit {
+    margin-top: 4px;
+    font-size: 0.78rem;
+    color: rgba(255,255,255,0.72);
+}
+
+.ku-gauge-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-align: center;
+}
+
+.ku-gauge-status {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.ku-gauge-location {
+    font-size: 0.84rem;
+    color: rgba(255,255,255,0.72);
+}
+
+/* =========================================================
+   META STRIP
+   ========================================================= */
+
+.ku-meta-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+
+    margin-top: 20px;
+}
+
+.ku-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    padding: 16px 18px;
+
+    background: #fff;
+    border: 1px solid var(--ku-border);
+    border-radius: 16px;
+}
+
+.ku-meta-item svg {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    color: var(--ku-blue-500);
+}
+
+.ku-meta-item div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ku-meta-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--ku-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.ku-meta-value {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--ku-ink);
+}
+
+/* =========================================================
+   CHART CARD
+   ========================================================= */
+
+.ku-chart-card {
+    margin-top: 20px;
+
+    background: #fff;
+    border: 1px solid var(--ku-border);
+    border-radius: 20px;
+    padding: 26px;
+}
+
+.ku-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+
+    margin-bottom: 20px;
+}
+
+.ku-chart-title {
+    margin: 0 0 4px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--ku-ink);
+}
+
+.ku-chart-sub {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--ku-muted);
+}
+
+.ku-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ku-legend-item {
+    position: relative;
+    padding: 5px 12px 5px 22px;
+
+    border-radius: 999px;
+    background: #f3f6fb;
+
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ku-muted);
+}
+
+.ku-legend-item::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.ku-legend--baik::before { background: var(--ku-baik); }
+.ku-legend--sedang::before { background: var(--ku-sedang); }
+.ku-legend--tidak-sehat::before { background: var(--ku-tidak-sehat); }
+.ku-legend--sangat-tidak-sehat::before { background: var(--ku-sangat-tidak-sehat); }
+.ku-legend--berbahaya::before { background: var(--ku-berbahaya); }
+
+.ku-chart-body {
+    position: relative;
+    width: 100%;
+    height: 450px;
+}
+
+.ku-chart-body canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.ku-chart-tooltip {
+    position: absolute;
+    z-index: 5;
+    pointer-events: none;
+
+    transform: translate(-50%, -110%);
+
+    padding: 8px 12px;
+
+    border-radius: 10px;
+    background: var(--ku-ink);
+    color: #fff;
+
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+}
+
+.ku-axis-left {
+    position: absolute;
+    left: -30px;
+    top: 50%;
+    transform: translateY(-50%) rotate(-90deg);
+    transform-origin: center;
+    font-size: 0.92rem;
+    color: var(--ku-muted);
+    font-weight: 700;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.ku-axis-bottom {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    font-size: 0.92rem;
+    color: var(--ku-muted);
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.ku-chart-tooltip strong {
+    display: block;
+    font-size: 0.86rem;
+}
+
+.ku-chart-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ku-muted);
+    font-style: italic;
+}
+
+/* =========================================================
+   INFO CARD
+   ========================================================= */
+
+.ku-info-card {
+    margin-top: 20px;
+
+    background: var(--ku-blue-100);
+    border: 1px solid #d3e3f7;
+    border-radius: 20px;
+    padding: 24px;
+}
+
+.ku-info-card h3 {
+    margin: 0 0 12px;
+    font-size: 1.02rem;
+    color: var(--ku-blue-900);
+}
+
+.ku-info-card p {
+    margin: 0 0 12px;
+    color: #365172;
+    line-height: 1.75;
+    font-size: 0.94rem;
+}
+
+.ku-info-card p:last-child {
+    margin-bottom: 0;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 900px) {
+    .ku-hero {
+        grid-template-columns: 1fr;
+        text-align: center;
+        padding: 28px 22px;
+    }
+
+    .ku-hero-subtitle {
+        max-width: none;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .ku-selector {
+        margin: 0 auto;
+    }
+
+    .ku-meta-strip {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .ku-page {
+        padding: 20px 0 40px;
+    }
+
+    .ku-chart-card {
+        padding: 18px;
+    }
+
+    .ku-chart-body {
+        height: 260px;
+    }
+
+    .ku-gauge-ring {
+        width: 148px;
+        height: 148px;
+    }
+
+    .ku-gauge-inner {
+        width: 116px;
+        height: 116px;
+    }
+
+    .ku-gauge-value {
+        font-size: 1.7rem;
+    }
+}

@@ -1,0 +1,1609 @@
+/* =========================================================
+   PRAKIRAAN CUACA HARIAN
+   CLEAN MODERN UI REVAMP
+   FULL REWRITE FIXED
+   ========================================================= */
+
+/* =========================================================
+   RESET & GLOBAL FIX
+   ========================================================= */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+
+    overflow-x: hidden;
+}
+
+img {
+    max-width: 100%;
+    display: block;
+}
+
+.prakiraan-page {
+    width: 100%;
+    min-height: 10vh;
+    border-radius: 20px;
+    overflow-x: hidden;
+
+    background:
+        linear-gradient(
+            to bottom,
+            #eef4fb 0%,
+            #f7fafe 100%
+        );
+}
+
+/* =========================================================
+   CONTAINER
+   ========================================================= */
+
+.prakiraan-page .container {
+    width: 100%;
+    max-width: 1180px;
+    
+    margin: 0 auto;
+
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+/* =========================================================
+   HERO
+   ========================================================= */
+
+.prakiraan-hero {
+    position: relative;
+
+    overflow: hidden;
+
+    padding: 24px 0 20px;
+
+    background:
+        linear-gradient(
+            135deg,
+            #2f5f9f 0%,
+            #4677bc 55%,
+            #6296db 100%
+        );
+
+    border-radius: 20px 20px 20px 20px;
+
+    color: #ffffff;
+
+    box-shadow:
+        0 10px 24px rgba(31, 67, 117, 0.10);
+}
+
+.prakiraan-hero::before {
+    content: "";
+
+    position: absolute;
+    inset: 0;
+
+    background:
+        radial-gradient(
+            circle at top right,
+            rgba(255,255,255,0.14),
+            transparent 34%
+        );
+
+    pointer-events: none;
+}
+
+.prakiraan-hero .container {
+    position: relative;
+    z-index: 2;
+}
+
+/* =========================================================
+   HERO CONTENT
+   ========================================================= */
+
+.hero-wrapper {
+    position: relative;
+}
+
+.hero-content {
+    position: relative;
+    z-index: 2;
+
+    width: 100%;
+    max-width: 920px;
+    padding-left: 12px;
+    margin-bottom: 6px;
+}
+
+/* =========================================================
+   HERO BADGE
+   ========================================================= */
+
+.hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 7px 14px;
+
+    margin-bottom: 14px;
+
+    border-radius: 999px;
+
+    background: rgba(255,255,255,0.12);
+
+    border: 1px solid rgba(255,255,255,0.10);
+
+    backdrop-filter: blur(10px);
+
+    font-size: 0.78rem;
+    font-weight: 600;
+
+    color: #ffffff;
+}
+
+.hero-badge.online {
+    background: rgba(34, 197, 94, 0.15);
+}
+
+.hero-badge.online .badge-dot {
+    background: #22c55e;
+    box-shadow: 0 0 10px #22c55e;
+}
+
+.hero-badge.offline {
+    background: rgba(239, 68, 68, 0.15);
+}
+
+.hero-badge.offline .badge-dot {
+    background: #ef4444;
+    box-shadow: 0 0 10px #ef4444;
+}
+
+.badge-dot {
+    width: 8px;
+    height: 8px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background: #7dffb3;
+
+    box-shadow: 0 0 10px rgba(125,255,179,0.9);
+}
+
+/* =========================================================
+   HERO TITLE
+   ========================================================= */
+
+.hero-title {
+    margin: 0;
+
+    font-size: clamp(1.9rem, 2.5vw, 2.2rem);
+
+    font-weight: 800;
+
+    line-height: 1.15;
+
+    letter-spacing: -1px;
+
+    color: #ffffff;
+
+    word-break: break-word;
+}
+
+.hero-title span {
+    display: block;
+
+    opacity: 0.95;
+}
+
+/* =========================================================
+   HERO META
+   ========================================================= */
+
+.hero-meta-wrapper {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+
+    gap: 16px;
+
+    width: 100%;
+
+    margin-top: 18px;
+}
+
+.hero-meta-card {
+    flex: 1 1 260px;
+
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    padding: 14px 18px;
+
+    border-radius: 18px;
+
+    background: rgba(255,255,255,0.12);
+
+    border: 1px solid rgba(255,255,255,0.10);
+
+    backdrop-filter: blur(10px);
+
+    transition:
+        transform 0.25s ease,
+        background 0.25s ease;
+}
+
+.hero-meta-card:hover {
+    transform: translateY(-2px);
+
+    background: rgba(255,255,255,0.15);
+}
+
+.hero-meta-icon {
+    width: 42px;
+    height: 42px;
+
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 14px;
+
+    background: rgba(255,255,255,0.16);
+
+    font-size: 1rem;
+}
+
+.hero-meta-content {
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.hero-meta-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+
+    letter-spacing: 0.5px;
+
+    text-transform: uppercase;
+
+    color: rgba(255,255,255,0.72);
+}
+
+.hero-meta-value,
+.hero-meta-text {
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.5;
+
+    word-break: break-word;
+
+    color: #ffffff;
+}
+
+.hero-meta-value strong {
+    font-weight: 600;
+}
+
+/* =========================================================
+   HERO DECORATION
+   ========================================================= */
+
+.hero-decoration {
+    position: absolute;
+    inset: 0;
+
+    pointer-events: none;
+
+    overflow: hidden;
+}
+
+.hero-circle {
+    position: absolute;
+
+    border-radius: 50%;
+
+    background: rgba(255,255,255,0.06);
+
+    filter: blur(2px);
+}
+
+.hero-circle-1 {
+    width: 180px;
+    height: 180px;
+
+    top: -80px;
+    right: 10%;
+}
+
+.hero-circle-2 {
+    width: 120px;
+    height: 120px;
+
+    bottom: -40px;
+    right: 25%;
+}
+
+.hero-circle-3 {
+    width: 80px;
+    height: 80px;
+
+    top: 40px;
+    right: 40%;
+}
+
+.hero-grid {
+    position: absolute;
+    top: 0;
+    right: 0;
+
+    width: 40%;
+    height: 100%;
+
+    opacity: 0.05;
+
+    background-image:
+        linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px);
+
+    background-size: 24px 24px;
+}
+
+/* =========================================================
+   BACK BUTTON
+   ========================================================= */
+
+.hero-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    margin-bottom: 14px;
+
+    padding: 8px 16px;
+
+    border-radius: 999px;
+
+    background: rgba(255,255,255,0.15);
+
+    border: 1px solid rgba(255,255,255,0.18);
+
+    backdrop-filter: blur(10px);
+
+    font-size: 0.82rem;
+    font-weight: 700;
+
+    color: #ffffff;
+
+    text-decoration: none;
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease;
+}
+
+.hero-back-btn:hover {
+    background: rgba(255,255,255,0.22);
+    transform: translateX(-3px);
+    color: #ffffff;
+    text-decoration: none;
+}
+
+/* =========================================================
+   TOOLBAR
+   ========================================================= */
+
+.prakiraan-toolbar {
+    position: sticky;
+
+    top: 88px;
+
+    z-index: 120;
+
+    width: 100%;
+
+    padding: 12px 0;
+
+    background: rgba(247,250,254,0.94);
+
+    backdrop-filter: blur(14px);
+
+    border-bottom: 1px solid #dce5f1;
+}
+
+.toolbar-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+
+    gap: 18px;
+
+    width: 100%;
+}
+
+.search-box {
+    flex: 1 1 260px;
+
+    min-width: 0;
+}
+
+.filter-box {
+    flex: 0 0 260px;
+
+    max-width: 100%;
+}
+
+.toolbar-label {
+    display: inline-block;
+
+    margin-bottom: 8px;
+
+    font-size: 0.82rem;
+    font-weight: 700;
+
+    color: #42556b;
+}
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+
+.input-wrapper {
+    position: relative;
+
+    width: 100%;
+}
+
+.input-icon {
+    position: absolute;
+
+    top: 50%;
+    left: 16px;
+
+    transform: translateY(-50%);
+
+    font-size: 0.9rem;
+
+    opacity: 0.55;
+}
+
+.search-box input {
+    width: 100%;
+    max-width: 100%;
+
+    padding: 13px 18px 13px 44px;
+
+    border-radius: 16px;
+
+    border: 1px solid #d8e3ef;
+
+    background: #ffffff;
+
+    outline: none;
+
+    font-size: 0.92rem;
+
+    color: #22354b;
+
+    box-shadow: 0 4px 14px rgba(34,53,75,0.04);
+
+    transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.search-box input:focus {
+    border-color: #3d72ba;
+
+    box-shadow: 0 0 0 4px rgba(61,114,186,0.10);
+}
+
+.search-box input::placeholder {
+    color: #90a0b4;
+}
+
+/* =========================================================
+   SELECT
+   ========================================================= */
+
+.filter-box select {
+    width: 100%;
+    max-width: 100%;
+
+    padding: 13px 48px 13px 18px;
+
+    border-radius: 16px;
+
+    border: 1px solid #d8e3ef;
+
+    background-color: #ffffff;
+
+    outline: none;
+
+    cursor: pointer;
+
+    font-size: 0.92rem;
+
+    color: #22354b;
+
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2342556b' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    background-repeat: no-repeat;
+
+    background-position: right 16px center;
+
+    background-size: 16px;
+
+    box-shadow: 0 4px 14px rgba(34,53,75,0.04);
+
+    transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.filter-box select:focus {
+    border-color: #3d72ba;
+
+    box-shadow: 0 0 0 4px rgba(61,114,186,0.10);
+}
+
+/* =========================================================
+   GLOBAL DAY FILTER
+   ========================================================= */
+
+.day-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    margin-top: 18px;
+}
+
+.day-button {
+    padding: 11px 18px;
+
+    border-radius: 999px;
+
+    background: #ffffff;
+
+    border: 1px solid #dce6f2;
+
+    font-size: 0.88rem;
+    font-weight: 700;
+
+    color: #48627f;
+
+    cursor: pointer;
+
+    transition: all 0.25s ease;
+
+    box-shadow: 0 4px 12px rgba(30,60,110,0.04);
+}
+
+.day-button:hover {
+    transform: translateY(-2px);
+
+    border-color: #bfd2e7;
+
+    background: #f7fbff;
+}
+
+.day-button.active {
+    background:
+        linear-gradient(
+            135deg,
+            #2f5f9f,
+            #4a7fca
+        );
+
+    border-color: transparent;
+
+    color: #ffffff;
+
+    box-shadow: 0 10px 20px rgba(47,95,159,0.20);
+}
+
+/* =========================================================
+   CONTENT
+   ========================================================= */
+
+.prakiraan-content {
+    width: 100%;
+
+    padding: 20px 0 30px;
+}
+
+/* =========================================================
+   LOADING
+   ========================================================= */
+
+.loading-cuaca {
+    width: 100%;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    text-align: center;
+
+    padding: 90px 20px;
+}
+
+.spinner {
+    width: 52px;
+    height: 52px;
+
+    margin-bottom: 18px;
+
+    border-radius: 50%;
+
+    border: 5px solid #d9e5f3;
+    border-top-color: #3d72ba;
+
+    animation: spin 1s linear infinite;
+}
+
+.spinner-mini {
+    width: 20px;
+    height: 20px;
+
+    border-radius: 50%;
+
+    border: 3px solid #dbe5f2;
+    border-top-color: #2b5d9a;
+
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.loading-cuaca p {
+    margin: 0;
+
+    text-align: center;
+
+    color: #5c6d81;
+
+    font-size: 0.92rem;
+}
+
+/* =========================================================
+   ERROR
+   ========================================================= */
+
+.error-cuaca {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    padding: 22px;
+
+    border-radius: 20px;
+
+    background: #fff1f1;
+
+    border: 1px solid #f6d0d0;
+
+    color: #9b3434;
+}
+
+.error-cuaca .error-content h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.error-cuaca .error-content p {
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+/* =========================================================
+   TOTAL WILAYAH
+   ========================================================= */
+
+.total-wilayah {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 12px 18px;
+
+    border-radius: 14px;
+
+    background: #ffffff;
+
+    border: 1px solid #dce6f1;
+
+    box-shadow: 0 4px 12px rgba(30,60,110,0.04);
+    font-size: 1rem;
+    margin-bottom: 18px;
+}
+
+.total-label {
+    font-size: 0.95rem;
+    font-weight: 500;
+
+    color: #6b7c90;
+}
+
+.total-wilayah strong {
+    font-size: 1.05rem;
+    font-weight: 700;
+
+    color: #21344d;
+}
+
+/* =========================================================
+   KABUPATEN LIST
+   ========================================================= */
+
+.kabupaten-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+
+    width: 100%;
+}
+
+.kabupaten-list.loading {
+    opacity: 0.45;
+
+    pointer-events: none;
+
+    transition: opacity 0.25s ease;
+}
+
+/* =========================================================
+   KABUPATEN CARD
+   ========================================================= */
+
+.kabupaten-card {
+    width: 100%;
+
+    overflow: hidden;
+
+    border-radius: 24px;
+
+    background: #ffffff;
+
+    border: 1px solid #dfe7f1;
+
+    box-shadow: 0 8px 24px rgba(30,60,110,0.05);
+
+    transition:
+        opacity 0.25s ease,
+        transform 0.25s ease,
+        box-shadow 0.25s ease,
+        border-color 0.25s ease;
+}
+
+.kabupaten-card:hover {
+    transform: translateY(-2px);
+
+    border-color: #cad9eb;
+
+    box-shadow: 0 14px 32px rgba(30,60,110,0.08);
+}
+
+.kabupaten-header {
+    width: 100%;
+
+    padding: 20px 24px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 18px;
+
+    cursor: pointer;
+
+    transition: background 0.2s ease;
+}
+
+.kabupaten-header:hover {
+    background: #f9fbff;
+}
+
+.kabupaten-info {
+    flex: 1;
+
+    min-width: 0;
+    padding-left: 4px;
+}
+
+.kabupaten-badge {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 6px 12px;
+
+    margin-bottom: 10px;
+
+    border-radius: 999px;
+
+    background: #edf4fd;
+
+    color: #3569ae;
+
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.kabupaten-info h3 {
+    margin-top: 0;
+    margin-bottom: 8px;
+    margin-left: 4px;
+
+    font-size: 1.5rem;
+    font-weight: 800;
+
+    word-break: break-word;
+
+    color: #21344d;
+}
+
+.kabupaten-summary {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.kabupaten-summary img {
+    width: 60px;
+    height: 60px;
+
+    object-fit: contain;
+}
+
+.kabupaten-summary-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.kabupaten-cuaca {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kabupaten-cuaca strong {
+    font-size: 1.4rem;
+    font-weight: 800;
+
+    color: #21344d;
+}
+
+.kabupaten-cuaca span {
+    font-size: 0.82rem;
+
+    color: #6d7d8f;
+}
+
+/* =========================================================
+   KABUPATEN CARD — MODE HARI LAIN (cuaca terburuk)
+   ========================================================= */
+
+.kabupaten-cuaca--terburuk {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    gap: 6px;
+
+    width: 110px;
+
+    text-align: center;
+}
+
+.kabupaten-cuaca--terburuk img {
+    width: 60px;
+    height: 60px;
+
+    object-fit: contain;
+}
+
+.kabupaten-cuaca--terburuk span {
+    font-size: 0.8rem;
+    font-weight: 600;
+
+    line-height: 1.3;
+
+    word-break: break-word;
+
+    color: #6d7d8f;
+}
+
+/* =========================================================
+   TOGGLE / NAVIGATE ICON
+   ========================================================= */
+
+.toggle-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+
+    background: #f1f5fb;
+
+    border: 1px solid #dbe6f2;
+
+    color: #3569ae;
+
+    font-size: 0.8rem;
+
+    transition:
+        transform 0.3s ease,
+        background 0.3s ease;
+}
+
+.kabupaten-card.active .toggle-icon {
+    transform: rotate(180deg);
+
+    background: #dceafb;
+}
+
+.kabupaten-link {
+    cursor: pointer;
+}
+
+.kabupaten-link:hover .navigate-icon {
+    background: #dceafb;
+    transform: translateX(3px);
+}
+
+.navigate-icon {
+    transition:
+        transform 0.25s ease,
+        background 0.25s ease;
+}
+
+/* =========================================================
+   KABUPATEN OVERVIEW
+   ========================================================= */
+
+.kabupaten-overview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    margin-top: 14px;
+}
+
+.overview-item {
+    padding: 7px 12px;
+    min-width: 110px;
+    border-radius: 999px;
+
+    background: #eef5fd;
+
+    font-size: 0.78rem;
+    font-weight: 600;
+
+    color: #355176;
+}
+
+.wind-overview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 6px;
+
+    text-align: center;
+}
+
+.wind-overview .wind-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 16px;
+    height: 16px;
+
+    flex-shrink: 0;
+
+    font-size: 13px;
+    line-height: 1;
+
+    position: relative;
+    top: -1px;
+}
+
+/* =========================================================
+   WARNING
+   ========================================================= */
+
+.kabupaten-warning {
+    margin-top: 14px;
+    max-width: 200px;
+
+    padding: 10px 14px;
+
+    border-radius: 12px;
+
+    background: #fff3e8;
+
+    border: 1px solid #ffd7b2;
+
+    font-size: 0.82rem;
+    font-weight: 600;
+
+    color: #c96a14;
+}
+
+/* =========================================================
+   KECAMATAN CONTAINER (halaman mandiri)
+   ========================================================= */
+
+.kecamatan-container {
+    width: 100%;
+}
+
+.kecamatan-container .kecamatan-list {
+    padding: 0;
+}
+
+/* =========================================================
+   KECAMATAN LIST & CARD
+   ========================================================= */
+
+.kecamatan-list {
+    width: 100%;
+
+    padding: 0 22px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.kecamatan-card {
+    width: 100%;
+
+    overflow: hidden;
+
+    border-radius: 20px;
+
+    background: #ffffff;
+
+    border: 1px solid #dde8f4;
+
+    box-shadow: 0 4px 14px rgba(30,60,110,0.04);
+}
+
+.kecamatan-header {
+    width: 100%;
+
+    padding: 18px 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 16px;
+
+    cursor: pointer;
+}
+
+.kecamatan-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    min-width: 0;
+}
+
+.kecamatan-left img {
+    width: 44px;
+    height: 44px;
+
+    flex-shrink: 0;
+
+    object-fit: contain;
+}
+
+.kecamatan-text {
+    min-width: 0;
+}
+
+.kecamatan-text h4 {
+    margin-top: 0;
+    margin-bottom: 4px;
+
+    font-size: 1rem;
+
+    word-break: break-word;
+
+    color: #21344d;
+}
+
+.kecamatan-text p {
+    margin: 0;
+
+    font-size: 0.84rem;
+    font-weight: 500;
+    font-style: normal;
+
+    line-height: 1.4;
+    word-break: break-word;
+
+    color: #697b8f;
+}
+
+.kecamatan-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    flex-shrink: 0;
+}
+
+.kecamatan-suhu {
+    font-size: 0.85rem;
+    font-weight: 700;
+
+    white-space: nowrap;
+
+    color: #2f5f9f;
+}
+
+.kecamatan-cuaca-inline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.kecamatan-humidity {
+    display: flex;
+    align-items: center;
+    gap: 0px;
+
+    font-size: 0.85rem;
+    font-weight: 700;
+
+    white-space: nowrap;
+
+    color: #5f7389;
+}
+
+.kecamatan-toggle {
+    color: #3569ae;
+
+    transition: transform 0.3s ease;
+}
+
+.kecamatan-card.active .kecamatan-toggle {
+    transform: rotate(180deg);
+}
+
+/* =========================================================
+   KECAMATAN CARD — MODE HARI LAIN (rentang suhu & kelembapan)
+   ========================================================= */
+
+.kecamatan-range {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+
+.kecamatan-range-item {
+    font-size: 0.85rem;
+    font-weight: 700;
+
+    white-space: nowrap;
+
+    color: #2f5f9f;
+}
+
+/* =========================================================
+   DETAIL ACCORDION
+   ========================================================= */
+
+.detail-cuaca {
+    display: grid;
+    grid-template-rows: 0fr;
+
+    transition:
+        grid-template-rows 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+
+    overflow: hidden;
+}
+
+.detail-cuaca-inner {
+    min-height: 0;
+    margin-left: 22px;
+    margin-right: 22px;
+    overflow: hidden;
+    padding: 0;
+}
+
+.kecamatan-card.active .detail-cuaca {
+    grid-template-rows: 1fr;
+}
+
+/* =========================================================
+   HARI GROUP
+   ========================================================= */
+
+.hari-group + .hari-group {
+    margin-top: 22px;
+}
+
+.hari-title {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 8px 15px;
+
+    margin-bottom: 14px;
+
+    border-radius: 999px;
+
+    background: #e9f2fd;
+
+    color: #2f5f9f;
+
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+/* =========================================================
+   TIMELINE
+   ========================================================= */
+
+.timeline-cuaca {
+    width: 100%;
+
+    display: flex;
+    gap: 14px;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+
+    padding-bottom: 10px;
+
+    scrollbar-width: thin;
+
+    -webkit-overflow-scrolling: touch;
+}
+
+.timeline-cuaca::-webkit-scrollbar {
+    height: 8px;
+}
+
+.timeline-cuaca::-webkit-scrollbar-track {
+    background: #e6edf5;
+
+    border-radius: 20px;
+}
+
+.timeline-cuaca::-webkit-scrollbar-thumb {
+    background: #bfd0e4;
+
+    border-radius: 20px;
+}
+
+.timeline-item {
+    flex: 0 0 120px;
+
+    min-width: 120px;
+
+    padding: 14px 12px;
+
+    border-radius: 18px;
+
+    background: #ffffff;
+
+    border: 1px solid #e2ebf5;
+
+    text-align: center;
+
+    box-shadow: 0 6px 18px rgba(30,60,110,0.05);
+}
+
+.timeline-item img {
+    width: 50px;
+    height: 50px;
+
+    object-fit: contain;
+
+    margin: 0 auto 10px;
+}
+
+.timeline-jam {
+    margin-bottom: 10px;
+
+    font-size: 0.82rem;
+    font-weight: 700;
+
+    color: #22364f;
+}
+
+.timeline-suhu {
+    margin-bottom: 6px;
+
+    font-size: 1.15rem;
+    font-weight: 800;
+
+    color: #2f5f9f;
+}
+
+.timeline-cuaca-text {
+    min-height: 32px;
+
+    margin-bottom: 10px;
+
+    font-size: 0.76rem;
+    line-height: 1.45;
+
+    word-break: break-word;
+
+    color: #5e6d80;
+}
+
+.timeline-extra {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    margin-top: 12px;
+
+    font-size: 0.72rem;
+
+    color: #748395;
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 6px;
+
+    line-height: 1;
+}
+
+.info-icon {
+    font-size: 0.82rem;
+
+    opacity: 0.9;
+}
+
+.info-value {
+    font-size: 0.72rem;
+    font-weight: 600;
+
+    color: #607286;
+}
+
+.wind-info {
+    gap: 8px;
+}
+
+.wind-arrow {
+    font-size: 1rem;
+
+    color: #3569ae;
+
+    font-weight: 700;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 16px;
+}
+
+/* =========================================================
+   EMPTY STATE
+   ========================================================= */
+
+.empty-data {
+    padding: 40px 20px;
+
+    text-align: center;
+
+    color: #76879b;
+}
+
+.empty-result {
+    width: 100%;
+
+    padding: 48px 20px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    text-align: center;
+}
+
+.empty-icon {
+    margin-bottom: 14px;
+
+    font-size: 2.5rem;
+
+    opacity: 0.7;
+}
+
+.empty-result h3 {
+    margin: 0 0 8px;
+
+    font-size: 1.2rem;
+    font-weight: 700;
+
+    color: #21344d;
+}
+
+.empty-result p {
+    margin: 0 auto;
+
+    max-width: 360px;
+
+    text-align: center;
+
+    font-size: 0.92rem;
+    line-height: 1.6;
+
+    color: #6d7d8f;
+}
+
+/* =========================================================
+   ANIMATION
+   ========================================================= */
+
+.fade-in {
+    animation: fadeIn 0.45s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 992px) {
+
+    .prakiraan-toolbar {
+        top: 82px;
+    }
+
+}
+
+@media (max-width: 768px) {
+
+    .prakiraan-hero {
+        padding: 22px 0 18px;
+        border-radius: 24px !important;
+        overflow: hidden;
+    }
+
+    .hero-title {
+        font-size: 1.9rem;
+    }
+
+    .hero-meta-wrapper {
+        flex-direction: column;
+    }
+
+    .hero-meta-card {
+        width: 100%;
+    }
+
+    .toolbar-wrapper {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .search-box,
+    .filter-box {
+        width: 100%;
+        max-width: 100%;
+        flex: unset;
+    }
+
+    .kabupaten-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .kabupaten-summary {
+        justify-content: flex-start;
+    }
+
+    .kecamatan-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .kecamatan-right {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .prakiraan-page .container {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .hero-title {
+        font-size: 1.65rem;
+    }
+
+    .hero-meta-card {
+        padding: 12px 14px;
+    }
+
+    .prakiraan-content {
+        padding: 22px 0 48px;
+    }
+
+    .kabupaten-header {
+        padding: 18px;
+    }
+
+    .kabupaten-info h3 {
+        font-size: 1.3rem;
+    }
+
+    .kecamatan-list {
+        padding: 0 16px;
+    }
+
+    .timeline-item {
+        flex: 0 0 110px;
+        min-width: 110px;
+    }
+
+}

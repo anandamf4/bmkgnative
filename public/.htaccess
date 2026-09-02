@@ -1,0 +1,11 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Cegah browser mengakses folder private secara langsung jika document root tidak diset ke /public
+    RewriteRule ^(\.git|config|database|views|includes) - [F,L]
+
+    # Mengarahkan request ke index.php jika file atau folder tidak ada secara fisik
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ index.php [L,QSA]
+</IfModule>

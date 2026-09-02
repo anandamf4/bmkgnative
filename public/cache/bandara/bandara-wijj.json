@@ -1,0 +1,163 @@
+{
+    "icao_id": "WIJJ",
+    "wmo_id": "96195",
+    "station_name": "Sultan Thaha - Jambi",
+    "latitude": "-1.6361111111111",
+    "longitude": "103.64194444444",
+    "elevation": "27",
+    "time_zone": "ID1",
+    "station_class": "1",
+    "area_coordinator": "BBW1",
+    "airport_authority": "HUBUD",
+    "airport_administrator": "AP1",
+    "last_observation": "METAR WIJJ 251400Z 11003KT 9999 FEW015 27/27 Q1012|NOSIG=",
+    "last_forecast": "TAF WIJJ 251100Z 2512/2612 13005KT 2000 FU FEW015=",
+    "data": [
+        {
+            "datetime": "2026-08-25 21:00:00",
+            "time": "21:00",
+            "time_zone": "WIB",
+            "wind_direction": "Timur",
+            "wind_speed": "5.6",
+            "visibility": ">=10",
+            "weather": "Cerah - berawan",
+            "symbol": "NIGHT-CLEAR-CLOUDY",
+            "temp": "27",
+            "dew_point": "27",
+            "pressure": "1012",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-CLEAR-CLOUDY.png"
+        },
+        {
+            "datetime": "2026-08-25 22:17:00",
+            "time": "22:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "NIGHT-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-FU.png"
+        },
+        {
+            "datetime": "2026-08-25 23:17:00",
+            "time": "23:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "NIGHT-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 00:17:00",
+            "time": "00:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "NIGHT-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 01:17:00",
+            "time": "01:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "NIGHT-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 02:17:00",
+            "time": "02:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "NIGHT-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 03:17:00",
+            "time": "03:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "NIGHT-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 04:17:00",
+            "time": "04:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "NIGHT-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 05:17:00",
+            "time": "05:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "NIGHT-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/NIGHT-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 06:17:00",
+            "time": "06:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "DAY-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/DAY-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 07:17:00",
+            "time": "07:17",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "DAY-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/DAY-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 07:47:00",
+            "time": "07:47",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "DAY-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/DAY-FU.png"
+        },
+        {
+            "datetime": "2026-08-26 08:47:00",
+            "time": "08:47",
+            "time_zone": "WIB",
+            "wind_direction": "Tenggara",
+            "wind_speed": "9.3",
+            "visibility": "2.0",
+            "weather": "Berasap",
+            "symbol": "DAY-FU",
+            "icon": "https://aviation.bmkg.go.id/images/weathers/DAY-FU.png"
+        }
+    ]
+}

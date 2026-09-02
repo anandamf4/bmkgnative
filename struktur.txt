@@ -1,0 +1,365 @@
+﻿Folder PATH listing for volume OS
+Volume serial number is 00000015 A8D2:4321
+C:.
+|   .htaccess
+|   struktur.txt
+|   
++---.vscode
+|       settings.json
+|       
++---arsip
+|       analyze_wilayah_jambi.js
+|       check_missing_adm4.js
+|       fill_wilayah_jambi.js
+|       fill_wilayah_jambi_add_names.js
+|       fill_wilayah_jambi_fixed.js
+|       fill_wilayah_jambi_with_names.js
+|       response_nowcast.json
+|       temp_fill_jambi.py
+|       
++---cache
+|   +---cuaca
+|   |       kabupaten.json
+|   |       kecamatan-15.01.json
+|   |       kecamatan-15.02.json
+|   |       kecamatan-15.03.json
+|   |       kecamatan-15.04.json
+|   |       kecamatan-15.05.json
+|   |       kecamatan-15.06.json
+|   |       kecamatan-15.07.json
+|   |       kecamatan-15.08.json
+|   |       kecamatan-15.09.json
+|   |       kecamatan-15.71.json
+|   |       kecamatan-15.72.json
+|   |       
+|   +---gempa
+|   |       autogempa.json
+|   |       
+|   \---nowcast
+|           CJI20260630001_image1_cached.jpg
+|           nowcast-cji.headers.json
+|           nowcast-cji.json
+|           nowcast-cji.lock
+|           
++---config
+|       koneksi.php
+|       
++---data
+|       internship.json
+|       tentang-kami.json
+|       wilayah-jambi.json
+|       wilayah.sql
+|       wilayah_level_1_2.sql
+|       
++---database
+|       contact_us.sql
+|       hotspot.sql
+|       peringatan_dini_cuaca_3_hari.sql
+|       potensi_hujan_harian.sql
+|       prakicu_mingguan.sql
+|       prakicu_pelabuhan.sql
+|       prakicu_perairan.sql
+|       
++---includes
+|       contact-helper.php
+|       contact-icon-snippet.php
+|       footer.php
+|       header.php
+|       
++---public
+|   |   .htaccess
+|   |   index.php
+|   |   
+|   +---api
+|   |       bmkg-cuaca.php
+|   |       bmkg-gempa.php
+|   |       bmkg-nowcast.php
+|   |       bmkg-pm25.php
+|   |       present-weather.php
+|   |       
+|   +---assets
+|   |   |   Logo_BMKG_(2010).png
+|   |   |   
+|   |   +---css
+|   |   |       home.css
+|   |   |       ikhtisar-cuaca.css
+|   |   |       kualitas-udara.css
+|   |   |       prakiraan-cuaca-mobile.css
+|   |   |       prakiraan-cuaca.css
+|   |   |       prakiraan-iklim.css
+|   |   |       satelit.css
+|   |   |       style.css
+|   |   |       warning-mews-mobile.css
+|   |   |       warning-mews.css
+|   |   |       
+|   |   +---js
+|   |   |       contact-fab.js
+|   |   |       home.js
+|   |   |       hotspot.js
+|   |   |       ikhtisar-cuaca.js
+|   |   |       kualitas-udara.js
+|   |   |       main.js
+|   |   |       prakiraan-cuaca.js
+|   |   |       prakiraan-iklim.js
+|   |   |       prakiraan-kecamatan.js
+|   |   |       satelit.js
+|   |   |       warning-mews.js
+|   |   |       
+|   |   \---uploads
+|   |       |   struktur-organisasi.png
+|   |       |   
+|   |       +---berita
+|   |       |       berita-20260506164007-6d24793f.jpeg
+|   |       |       berita-20260506164211-0250810b.png
+|   |       |       berita-20260506164243-d35f13b2.jpeg
+|   |       |       berita-20260506164307-cf0b002d.png
+|   |       |       berita-20260506164348-95102cea.jpeg
+|   |       |       berita-20260506164427-dd6a0541.jpeg
+|   |       |       berita-20260701022617-4bdf9586.png
+|   |       |       
+|   |       +---bukti-kuesioner
+|   |       |       kuesioner-20260716075528-87599aa8.jpeg
+|   |       |       kuesioner-20260716131348-70c3752d.png
+|   |       |       kuesioner-20260717012044-f75fad46.jpg
+|   |       |       
+|   |       +---bukti-pembayaran
+|   |       |       pembayaran-20260716075158-3556710c.png
+|   |       |       pembayaran-20260716131303-78f21b22.png
+|   |       |       pembayaran-20260717011500-f2e33eae.jpg
+|   |       |       
+|   |       +---buletin-cover
+|   |       |       buletin-cover-20260506182624-ec770d39.webp
+|   |       |       buletin-cover-20260506182725-71356028.webp
+|   |       |       buletin-cover-20260506182755-dee1efb9.png
+|   |       |       buletin-cover-20260506182917-04989aa8.png
+|   |       |       buletin-cover-20260506183009-18d53d03.webp
+|   |       |       
+|   |       +---buletin-file
+|   |       |       buletin-file-20260506182624-11b1667b.pdf
+|   |       |       buletin-file-20260506182725-1124de6e.pdf
+|   |       |       buletin-file-20260506182755-2aa07d35.pdf
+|   |       |       buletin-file-20260506182917-cf286dfc.pdf
+|   |       |       buletin-file-20260506183009-2a3f39a2.pdf
+|   |       |       
+|   |       +---dokumen-permintaan
+|   |       |       doc-20260716074957-dbd21a3e.pdf
+|   |       |       doc-20260716082355-f6a9bf00.jpeg
+|   |       |       doc-20260716082419-993212e6.jpeg
+|   |       |       
+|   |       +---file-data
+|   |       |       data-20260716131333-de9cf357.pdf
+|   |       |       data-20260717011609-fd6e1042.csv
+|   |       |       
+|   |       +---hotspot
+|   |       |       hotspot-20260708075514-11316ae5.csv
+|   |       |       hotspot-20260708091404-5e4a4d69.csv
+|   |       |       hotspot-20260708091524-a4c716ef.csv
+|   |       |       hotspot-20260717042835-bd5d42b0.csv
+|   |       |       
+|   |       +---ikhtisar-cuaca
+|   |       |       ikhtisar-cuaca-20260703001719-c4cd8341.jpg
+|   |       |       ikhtisar-cuaca-20260717040050-cc086272.jpg
+|   |       |       
+|   |       +---instruksi
+|   |       |       instruksi-20260716131237-c2f36d2a.png
+|   |       |       instruksi-20260717011426-253dca2a.jpg
+|   |       |       
+|   |       +---internship
+|   |       |       internship-20260427162203-da1a1815.png
+|   |       |       internship-20260427162207-52bd493c.png
+|   |       |       internship-20260427162349-061f8a51.png
+|   |       |       internship-20260427162434-f65de77d.png
+|   |       |       internship-20260702135151-57358ca4.png
+|   |       |       internship-20260713044814-33631820.jpeg
+|   |       |       
+|   |       +---kegiatan-terkini
+|   |       |       kegiatan-20260713030333-61bfeedc.jpeg
+|   |       |       kegiatan-20260713030342-4925bad6.jpeg
+|   |       |       kegiatan-20260713034356-ca69a716.png
+|   |       |       kegiatan-20260713034443-de918084.jpeg
+|   |       |       kegiatan-20260713034521-55d95ab5.png
+|   |       |       
+|   |       +---pegawai
+|   |       |       pegawai-20260428144743-a8b3fb46.jpg
+|   |       |       pegawai-20260428144801-23d2f8ee.jpg
+|   |       |       pegawai-20260428155109-607f941d.jpg
+|   |       |       pegawai-20260714011616-44c6bac8.jpeg
+|   |       |       pegawai-20260714011839-c07d1dec.jpeg
+|   |       |       
+|   |       +---peringatan-dini-cuaca-3-hari
+|   |       |       peringatan-dini-20260703000906-687e09c6.jpg
+|   |       |       peringatan-dini-20260713071947-9ee5bab5.jpeg
+|   |       |       peringatan-dini-20260713071947-eda18c99.jpeg
+|   |       |       peringatan-dini-20260715063331-d46c581e.jpeg
+|   |       |       
+|   |       +---permintaan-data
+|   |       |       permintaan-data-20260503142252-39b4d6d5.pdf
+|   |       |       permintaan-data-20260503142531-65f268c8.pdf
+|   |       |       permintaan-data-20260716082527-04ad0858.pdf
+|   |       |       permintaan-data-20260717010454-3c12ad99.pdf
+|   |       |       
+|   |       +---potensi-hujan
+|   |       |       potensi-20260614160859-19c61a07.png
+|   |       |       potensi-20260614160859-c63224d8.png
+|   |       |       potensi-20260614160859-c6f9b5f5.png
+|   |       |       potensi-20260615005915-f084b56f.png
+|   |       |       
+|   |       +---potensi-hujan-harian
+|   |       |       potensi-hujan-20260626035844-7bfb5738.png
+|   |       |       potensi-hujan-20260703000820-f35a3c72.jpg
+|   |       |       potensi-hujan-20260717020944-1777f78a.jpg
+|   |       |       
+|   |       +---prakicu-mingguan
+|   |       |       prakicu-mingguan-20260703001203-72934718.pdf
+|   |       |       prakicu-mingguan-20260714083509-0c672fbf.pdf
+|   |       |       
+|   |       +---prakicu-pelabuhan
+|   |       |       prakicu-pelabuhan-20260703001033-60e24b6b.jpg
+|   |       |       prakicu-pelabuhan-20260703001033-687c2a01.jpg
+|   |       |       prakicu-pelabuhan-20260715061922-6a41180b.jpeg
+|   |       |       prakicu-pelabuhan-20260717032150-80c622ef.jpg
+|   |       |       prakicu-pelabuhan-20260717032150-9b19e744.jpg
+|   |       |       
+|   |       +---prakicu-perairan
+|   |       |       prakicu-perairan-20260703000951-94d6c0e5.jpg
+|   |       |       prakicu-perairan-20260703000951-c95fbe41.jpg
+|   |       |       
+|   |       +---prakiraan-iklim
+|   |       |       prakiraan-iklim-20260703001412-05bfc720.jpeg
+|   |       |       prakiraan-iklim-20260703001412-2044ce10.jpeg
+|   |       |       prakiraan-iklim-20260703001412-8004e4da.jpeg
+|   |       |       prakiraan-iklim-20260703001412-86a5a92b.jpeg
+|   |       |       prakiraan-iklim-20260703001412-a20664cc.jpeg
+|   |       |       prakiraan-iklim-20260706014820-6d2a4578.jpeg
+|   |       |       prakiraan-iklim-20260706014820-7acf920b.png
+|   |       |       prakiraan-iklim-20260706042837-162cae34.jpeg
+|   |       |       prakiraan-iklim-20260706042837-1a588f32.jpeg
+|   |       |       prakiraan-iklim-20260706042837-2eefe405.png
+|   |       |       prakiraan-iklim-20260706042837-5d5f8b31.jpeg
+|   |       |       prakiraan-iklim-20260715065129-0a0fb178.jpeg
+|   |       |       prakiraan-iklim-20260715065129-640bfd99.jpeg
+|   |       |       
+|   |       \---tentang-kami
+|   |               tentang-kami-20260426151246-0a561c0b.png
+|   |               tentang-kami-20260426151342-29bd0af1.png
+|   |               tentang-kami-20260714064027-20fb9764.jpeg
+|   |               
+|   \---cache
+|       |   present-weather-all.json
+|       |   
+|       +---adm
+|       |       adm_16-16_11-16_11_03-16_11_03_2002.json
+|       |       
+|       +---cuaca
+|       |       kabupaten.json
+|       |       kecamatan-15.01.json
+|       |       kecamatan-15.02.json
+|       |       kecamatan-15.03.json
+|       |       kecamatan-15.04.json
+|       |       kecamatan-15.05.json
+|       |       kecamatan-15.06.json
+|       |       kecamatan-15.07.json
+|       |       kecamatan-15.08.json
+|       |       kecamatan-15.09.json
+|       |       kecamatan-15.71.json
+|       |       kecamatan-15.72.json
+|       |       
+|       +---gempa
+|       |       autogempa.json
+|       |       
+|       +---nowcast
+|       |       nowcast-cji.headers.json
+|       |       nowcast-cji.json
+|       |       nowcast-cji.lock
+|       |       
+|       +---pm25
+|       |       pm25_jm3.json
+|       |       pm25_jm3_xml.json
+|       |       pm25_jm4_xml.json
+|       |       
+|       \---present-weather
+|               present-weather-cache.json
+|               present_weather_15_01_01_1004.json
+|               present_weather_15_01_02_2001.json
+|               present_weather_15_01_04_2008.json
+|               present_weather_15_01_05_2002.json
+|               present_weather_15_01_06_1009.json
+|               present_weather_15_01_07_2004.json
+|               present_weather_15_01_08_2001.json
+|               present_weather_15_01_09_2010.json
+|               present_weather_15_01_11_2001.json
+|               present_weather_15_01_15_2001.json
+|               present_weather_15_01_16_2001.json
+|               present_weather_15_01_17_2001.json
+|               present_weather_15_01_18_2001.json
+|               present_weather_15_01_19_2001.json
+|               present_weather_15_01_20_2001.json
+|               present_weather_15_01_21_2001.json
+|               present_weather_15_01_22_2001.json
+|               present_weather_15_01_23_2001.json
+|               present_weather_15_71_01_1001.json
+|               present_weather_16_11_03_2002.json
+|               
+\---views
+    +---auth
+    |       login.php
+    |       logout.php
+    |       
+    +---dashboard
+    |       berita.php
+    |       buletin.php
+    |       contact-us.php
+    |       daftar-pegawai.php
+    |       hotspot.php
+    |       ikhtisar-cuaca.php
+    |       indeks-kepuasan-masyarakat.php
+    |       index.php
+    |       internship.php
+    |       kegiatan-terkini.php
+    |       kritik-dan-saran.php
+    |       peringatan-dini-cuaca-3-hari.php
+    |       permintaan-data.php
+    |       potensi-hujan-harian.php
+    |       prakicu-mingguan.php
+    |       prakicu-pelabuhan.php
+    |       prakicu-perairan.php
+    |       prakiraan-cuaca-harian.php
+    |       prakiraan-iklim.php
+    |       struktur-organisasi.php
+    |       tentang-kami.php
+    |       warning-mews.php
+    |       
+    \---public
+            berita-detail.php
+            berita.php
+            buletin-detail.php
+            buletin.php
+            contact-us.php
+            daftar-pegawai.php
+            home.php
+            hotspot.php
+            ikhtisar-cuaca.php
+            indeks-kepuasan-masyarakat.php
+            internship.php
+            kegiatan-terkini-detail.php
+            kegiatan-terkini.php
+            kritik-dan-saran.php
+            kualitas-udara.php
+            layanan-publik.php
+            peringatan-dini-cuaca-3-hari.php
+            permintaan-data.php
+            potensi-hujan-harian.php
+            prakicu-mingguan.php
+            prakicu-pelabuhan.php
+            prakicu-perairan.php
+            prakiraan-cuaca-harian.php
+            prakiraan-iklim.php
+            prakiraan-kecamatan.php
+            prakiraan.php
+            profil.php
+            publikasi.php
+            satelit.php
+            struktur-organisasi.php
+            tentang-kami.php
+            warning-mews.php
+            
