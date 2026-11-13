@@ -37,6 +37,11 @@ body {
     vertical-align: top;
 }
 
+.page-content-zero-rate {
+    padding-top: 10mm;
+    padding-bottom: 10mm;
+}
+
 /* ===== Reset elemen dalam konten ===== */
 .page-content * {
     box-sizing: border-box;
@@ -99,6 +104,62 @@ body {
     background: #f0f7ff;
     padding: 14px 18px;
     margin-bottom: 18px;
+}
+
+.ticket-banner-zero-rate {
+    border-color: #059669;
+    background: #ecfdf5;
+}
+
+.ticket-heading-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ticket-heading-table td {
+    vertical-align: middle;
+}
+
+.ticket-tariff-cell {
+    text-align: right;
+}
+
+.tariff-badge {
+    display: inline-block;
+    border-radius: 12px;
+    padding: 4px 9px;
+    font-size: 7.5pt;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.tariff-badge-pnbp {
+    border: 1px solid #bfdbfe;
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.tariff-badge-zero-rate {
+    border: 1px solid #a7f3d0;
+    background: #d1fae5;
+    color: #047857;
+}
+
+.ticket-banner-zero-rate .ticket-label,
+.ticket-banner-zero-rate .ticket-number {
+    color: #065f46;
+}
+
+.ticket-banner-zero-rate .ticket-meta-table {
+    border-top-color: #a7f3d0;
+}
+
+.zero-rate-note {
+    margin-top: -4px;
+    margin-bottom: 8px;
+    color: #047857;
+    font-size: 8.5pt;
+    font-weight: bold;
 }
 
 .ticket-label {
@@ -225,6 +286,25 @@ body {
 
 .note-box strong {
     color: #0f172a;
+}
+
+/* ===== Contact Person Box ===== */
+.contact-box {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 5px;
+    padding: 10px 13px;
+    font-size: 8.5pt;
+    line-height: 1.5;
+    color: #475569;
+    margin-bottom: 14px;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+.contact-box strong,
+.contact-box a {
+    color: #1d4ed8;
 }
 
 /* ===== Footer ===== */

@@ -242,7 +242,7 @@ if ($BANDARA_API_KEY === '') {
 
         false,
 
-        'API key BMKG untuk cuaca bandara belum dikonfigurasi. Set environment variable BMKG_BANDARA_API_KEY.',
+        'API key BMKG untuk cuaca bandara belum dikonfigurasi. Set environment variable BMKG_API_KEY.',
 
         null,
 

@@ -873,6 +873,7 @@ include __DIR__ . '/../../includes/header.php';
                     <option value="arsip" <?php echo $filterStatus === "arsip" ? "selected" : ""; ?>>Arsip</option>
                 </select>
 
+                <div class="dashboard-filter-actions">
                 <button type="submit" class="btn phh-btn-filter-main">
                     <svg viewBox="0 0 24 24" style="width: 15px; height: 15px; fill: currentColor;"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
                     Filter
@@ -881,6 +882,7 @@ include __DIR__ . '/../../includes/header.php';
                 <a href="<?php echo BASE_PATH; ?>/dashboard/buletin#buletin-admin-table" class="btn phh-btn-reset-main" id="buletin-reset-btn" title="Refresh / Reset Filter" aria-label="Reset Filter">
                     <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: currentColor;"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
                 </a>
+                </div>
             </form>
         </div>
 
@@ -1047,8 +1049,25 @@ include __DIR__ . '/../../includes/header.php';
                     <input type="number" name="tahun" required min="2000" max="2100" value="<?php echo htmlspecialchars((string) ($it["tahun"] ?? date('Y')), ENT_QUOTES, "UTF-8"); ?>">
                 </label>
 
-                <label class="form-field full"><span>Gambar Sampul (Max 20MB)</span><input type="file" name="gambar_sampul" accept="image/jpeg,image/png,image/webp"></label>
-                <label class="form-field full"><span>File (PDF)</span><input type="file" name="file_pdf" accept="application/pdf"></label>
+                <div class="form-field full">
+                    <span>Gambar Sampul Saat Ini</span>
+                    <?php if (!empty($it["gambar_sampul"])): ?>
+                        <p><img src="<?php echo htmlspecialchars($coverImg, ENT_QUOTES, "UTF-8"); ?>" alt="Sampul buletin" style="width:120px; height:80px; object-fit:cover; border-radius:6px; border:1px solid #e2e8f0;"></p>
+                    <?php else: ?>
+                        <p>Belum ada gambar sampul.</p>
+                    <?php endif; ?>
+                </div>
+                <label class="form-field full"><span>Ganti Gambar Sampul (Max 20MB)</span><input type="file" name="gambar_sampul" accept="image/jpeg,image/png,image/webp"></label>
+
+                <div class="form-field full">
+                    <span>File PDF Saat Ini</span>
+                    <?php if (!empty($it["file_pdf"])): ?>
+                        <p><a href="<?php echo htmlspecialchars($pdfFile, ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer">Buka file PDF saat ini</a></p>
+                    <?php else: ?>
+                        <p>Belum ada file PDF.</p>
+                    <?php endif; ?>
+                </div>
+                <label class="form-field full"><span>Upload File Baru (PDF, Max 20MB)</span><input type="file" name="file_pdf" accept="application/pdf"></label>
 
                 <label class="form-field full">
                     <span>Status *</span>

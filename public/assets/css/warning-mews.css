@@ -810,11 +810,10 @@
    }
    
    .desc-meluas {
-       margin: 16px 0 10px;
-       font-size: 0.92rem;
-       line-height: 1.7;
-       color: #6b7c90;
-       font-style: italic;
+       margin: 0 0 10px;
+       font-size: 0.95rem;
+       line-height: 1.75;
+       color: #344558;
    }
    
    .desc-wilayah-list {

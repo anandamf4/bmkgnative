@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS `prakicu_mingguan` (
   `deskripsi` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `tanggal_berlaku` date DEFAULT NULL,
   `tanggal_berakhir` date DEFAULT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)

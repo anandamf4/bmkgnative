@@ -40,10 +40,39 @@ function parseBeritaImagePaths(?string $value): array
     }));
 }
 
-function getPrimaryBeritaImage(?string $value): string
+function getExistingBeritaImagePaths(?string $value, string $publicRootDir): array
 {
-    $paths = parseBeritaImagePaths($value);
-    return $paths[0] ?? "";
+    $rootPath = realpath($publicRootDir);
+    if ($rootPath === false) {
+        return [];
+    }
+
+    $rootPrefix = rtrim($rootPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    $basePath = trim((string) BASE_PATH, "/\\");
+    $existingPaths = [];
+
+    foreach (parseBeritaImagePaths($value) as $imgPath) {
+        if (preg_match('~^(?:https?:)?//~i', $imgPath)) {
+            $existingPaths[] = $imgPath;
+            continue;
+        }
+
+        $relativePath = ltrim($imgPath, "/\\");
+        if ($basePath !== "" && strpos($relativePath, $basePath . "/") === 0) {
+            $relativePath = substr($relativePath, strlen($basePath) + 1);
+        }
+
+        $filePath = realpath($rootPath . DIRECTORY_SEPARATOR . str_replace(["/", "\\"], DIRECTORY_SEPARATOR, $relativePath));
+        if (
+            $filePath !== false
+            && is_file($filePath)
+            && strncasecmp($filePath, $rootPrefix, strlen($rootPrefix)) === 0
+        ) {
+            $existingPaths[] = $imgPath;
+        }
+    }
+
+    return $existingPaths;
 }
 
 $id = (int) ($_GET["id"] ?? 0);
@@ -209,13 +238,13 @@ include __DIR__ . '/../../includes/header.php';
             </div>
         <?php else: ?>
             <?php
-            $galleryImages = parseBeritaImagePaths((string) ($item["gambar"] ?? ""));
-            $newsImg = getPrimaryBeritaImage((string) ($item["gambar"] ?? ""));
-            if ($newsImg !== "" && strpos($newsImg, 'http') === false) {
+            $galleryImages = getExistingBeritaImagePaths((string) ($item["gambar"] ?? ""), __DIR__ . "/../../public");
+            $newsImg = $galleryImages[0] ?? "";
+            if ($newsImg !== "" && !preg_match('~^(?:https?:)?//~i', $newsImg)) {
                 $newsImg = BASE_PATH . "/" . ltrim($newsImg, '/');
             }
             foreach ($galleryImages as $idx => $imgPath) {
-                if ($imgPath !== "" && strpos($imgPath, 'http') === false) {
+                if ($imgPath !== "" && !preg_match('~^(?:https?:)?//~i', $imgPath)) {
                     $galleryImages[$idx] = BASE_PATH . "/" . ltrim($imgPath, '/');
                 }
             }

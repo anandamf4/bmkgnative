@@ -30,6 +30,14 @@ $periodeWaktu     = e((string)($data['periode_waktu']        ?? '-'));
 $lokasiWilayah    = e((string)($data['lokasi_wilayah']       ?? '-'));
 $caraPengambilan  = e((string)($data['cara_pengambilan']     ?? '-'));
 $statusPermintaan = e((string)($data['status_permintaan']    ?? 'Diterima'));
+$contactPersonNumber = trim((string)($contactPersonNumber ?? ''));
+$contactPersonWhatsapp = preg_replace('/\D/', '', $contactPersonNumber);
+if (is_string($contactPersonWhatsapp) && str_starts_with($contactPersonWhatsapp, '0')) {
+    $contactPersonWhatsapp = '62' . substr($contactPersonWhatsapp, 1);
+}
+$contactPersonLink = is_string($contactPersonWhatsapp) && $contactPersonWhatsapp !== ''
+    ? 'https://wa.me/' . $contactPersonWhatsapp
+    : '';
 
 $suratPermohonan  = ($data['surat_permohonan'] ?? '') !== ''
     ? e(basename((string)$data['surat_permohonan']))
@@ -38,6 +46,17 @@ $suratPermohonan  = ($data['surat_permohonan'] ?? '') !== ''
 $proposal = (isset($data['proposal']) && $data['proposal'] !== '' && $data['proposal'] !== null)
     ? e(basename((string)$data['proposal']))
     : 'Tidak ada';
+$isZeroRate = (int)($data['tarif_nol_rupiah'] ?? 0) === 1;
+$jenisTarif = $isZeroRate ? 'Tarif Nol Rupiah' : 'PNBP';
+$suratTarifNolRupiah = (isset($data['surat_tarif_nol_rupiah']) && $data['surat_tarif_nol_rupiah'] !== '')
+    ? e(basename((string)$data['surat_tarif_nol_rupiah']))
+    : 'Belum tersedia';
+$suratPernyataanNolRupiah = (isset($data['surat_pernyataan_nol_rupiah']) && $data['surat_pernyataan_nol_rupiah'] !== '')
+    ? e(basename((string)$data['surat_pernyataan_nol_rupiah']))
+    : 'Belum tersedia';
+$ticketBannerClass = $isZeroRate ? 'ticket-banner ticket-banner-zero-rate' : 'ticket-banner';
+$tariffClass = $isZeroRate ? 'tariff-badge tariff-badge-zero-rate' : 'tariff-badge tariff-badge-pnbp';
+$pageContentClass = $isZeroRate ? 'page-content page-content-zero-rate' : 'page-content';
 
 // Format tanggal ke Bahasa Indonesia
 $tanggalPengajuan = '-';
@@ -67,9 +86,7 @@ $tanggalCetak = date('d F Y, H:i');
     <style><?php echo $css; ?></style>
 </head>
 <body>
-<table class="page-margin-table" cellpadding="0" cellspacing="0">
-<tr>
-<td class="page-content">
+<div class="<?php echo $pageContentClass; ?>">
     <!-- ===== KOP SURAT (table-based untuk Dompdf) ===== -->
     <table class="kop-table">
         <tr>
@@ -83,15 +100,23 @@ $tanggalCetak = date('d F Y, H:i');
             <td class="kop-info">
                 <div class="kop-title">Badan Meteorologi, Klimatologi dan Geofisika</div>
                 <div class="kop-subtitle">Stasiun Meteorologi Kelas I Sultan Thaha Jambi</div>
-                <div class="kop-address">Jl. Bandara Sultan Thaha, Kota Jambi &nbsp;|&nbsp; bmkg.go.id</div>
+                <div class="kop-address">Jl. Bandara Sultan Thaha, Kota Jambi &nbsp;|&nbsp; stamet-sultan-thaha.bmkg.go.id</div>
             </td>
         </tr>
     </table>
 
     <!-- ===== BANNER NOMOR E-TICKET ===== -->
-    <div class="ticket-banner">
-        <div class="ticket-label">Nomor E-Ticket Permintaan Data</div>
+    <div class="<?php echo $ticketBannerClass; ?>">
+        <table class="ticket-heading-table" cellpadding="0" cellspacing="0">
+            <tr>
+                <td class="ticket-label">Nomor E-Ticket Permintaan Data</td>
+                <td class="ticket-tariff-cell"><span class="<?php echo $tariffClass; ?>"><?php echo e($jenisTarif); ?></span></td>
+            </tr>
+        </table>
         <div class="ticket-number"><?php echo $nomorTiket; ?></div>
+        <?php if ($isZeroRate): ?>
+            <div class="zero-rate-note">Permohonan ini tidak melalui tahap pembayaran PNBP.</div>
+        <?php endif; ?>
 
         <table class="ticket-meta-table">
             <tr>
@@ -126,7 +151,7 @@ $tanggalCetak = date('d F Y, H:i');
                 <td class="col-value"><?php echo $instansi; ?></td>
             </tr>
             <tr>
-                <td class="col-label">Jabatan</td>
+                <td class="col-label">Status/Jabatan</td>
                 <td class="col-sep">:</td>
                 <td class="col-value"><?php echo $jabatan; ?></td>
             </tr>
@@ -152,6 +177,11 @@ $tanggalCetak = date('d F Y, H:i');
     <div class="data-section">
         <h3 class="section-title">2. Rincian Permintaan Data</h3>
         <table class="data-table">
+            <tr>
+                <td class="col-label">Jenis Tarif</td>
+                <td class="col-sep">:</td>
+                <td class="col-value"><?php echo e($jenisTarif); ?></td>
+            </tr>
             <tr>
                 <td class="col-label" style="vertical-align: top;">Rincian Informasi / Jasa</td>
                 <td class="col-sep" style="vertical-align: top;">:</td>
@@ -182,6 +212,18 @@ $tanggalCetak = date('d F Y, H:i');
                 <td class="col-sep">:</td>
                 <td class="col-value"><?php echo $proposal; ?></td>
             </tr>
+            <?php if ($isZeroRate): ?>
+                <tr>
+                    <td class="col-label">Surat Permohonan Tarif Nol Rupiah</td>
+                    <td class="col-sep">:</td>
+                    <td class="col-value"><?php echo $suratTarifNolRupiah; ?></td>
+                </tr>
+                <tr>
+                    <td class="col-label">Surat Pernyataan</td>
+                    <td class="col-sep">:</td>
+                    <td class="col-value"><?php echo $suratPernyataanNolRupiah; ?></td>
+                </tr>
+            <?php endif; ?>
         </table>
     </div>
 
@@ -192,15 +234,24 @@ $tanggalCetak = date('d F Y, H:i');
         Gunakan nomor <strong><?php echo $nomorTiket; ?></strong> untuk memantau
         status permintaan data Anda melalui menu
         <em>"Cek E-Tiket Permintaan"</em> pada portal resmi BMKG.
+        <?php if ($isZeroRate): ?>
+            Permohonan Tarif Nol Rupiah tidak melalui pembayaran PNBP. Setelah menerima data, pemohon wajib mengunggah hasil penelitian sesuai tenggat yang ditetapkan petugas.
+        <?php endif; ?>
     </div>
+
+    <?php if ($contactPersonNumber !== ''): ?>
+        <div class="contact-box">
+            <strong>Butuh bantuan terkait permintaan data?</strong><br>
+            Hubungi contact person kami:
+            <a href="<?php echo e($contactPersonLink); ?>"><?php echo e($contactPersonNumber); ?></a>
+        </div>
+    <?php endif; ?>
 
     <!-- ===== FOOTER ===== -->
     <div class="pdf-footer">
-        Dicetak pada <?php echo $tanggalCetak; ?> WIB &bull; Sistem Informasi BMKG Stasiun Meteorologi Jambi
+        Dicetak pada <?php echo $tanggalCetak; ?> WIB &bull; Sistem Informasi Stasiun Meteorologi Kelas I Sultan Thaha Jambi
     </div>
 
-</td>
-</tr>
-</table>
+</div>
 </body>
 </html>

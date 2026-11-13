@@ -77,6 +77,8 @@ function getFirstImage(string $gambarStr): string
 $homeBerita  = [];
 $homeBanner  = [];
 $homeBuletin = [];
+$homeHotspotDataset = null;
+$homeHotspotPoints = [];
 
 if (isset($koneksi) && $koneksi instanceof mysqli) {
 
@@ -188,11 +190,76 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
         $tableCheck3->free();
     }
 
+    $hotspotTableCheck = $koneksi->query("SHOW TABLES LIKE 'hotspot_dataset'");
+    if ($hotspotTableCheck instanceof mysqli_result && $hotspotTableCheck->num_rows > 0) {
+        $hotspotTableCheck->free();
+
+        $hotspotResult = $koneksi->query(
+            "SELECT id, tanggal, jam
+             FROM hotspot_dataset
+             WHERE status = 'publish'
+             ORDER BY id DESC
+             LIMIT 1"
+        );
+        if ($hotspotResult instanceof mysqli_result) {
+            $homeHotspotDataset = $hotspotResult->fetch_assoc() ?: null;
+            $hotspotResult->free();
+        }
+
+        $hotspotPointsTableCheck = $koneksi->query("SHOW TABLES LIKE 'hotspot_point'");
+        if ($homeHotspotDataset && $hotspotPointsTableCheck instanceof mysqli_result && $hotspotPointsTableCheck->num_rows > 0) {
+            $hotspotPointsTableCheck->free();
+            $stmtHotspot = $koneksi->prepare(
+                "SELECT bujur, lintang, tingkat_kepercayaan, kabupaten_kota, kecamatan, keterangan
+                 FROM hotspot_point
+                 WHERE dataset_id = ?
+                 ORDER BY point_no ASC, id ASC"
+            );
+            if ($stmtHotspot) {
+                $hotspotDatasetId = (int) ($homeHotspotDataset['id'] ?? 0);
+                $stmtHotspot->bind_param("i", $hotspotDatasetId);
+                $stmtHotspot->execute();
+                $hotspotPointsResult = $stmtHotspot->get_result();
+                if ($hotspotPointsResult instanceof mysqli_result) {
+                    while ($point = $hotspotPointsResult->fetch_assoc()) {
+                        $tingkat = strtoupper(trim(preg_replace("/\\s+/", " ", (string) ($point['tingkat_kepercayaan'] ?? 'SEDANG'))));
+                        if (strpos($tingkat, 'RENDAH') !== false || $tingkat === 'LOW') {
+                            $tingkat = 'RENDAH';
+                            $color = '#22c55e';
+                        } elseif (strpos($tingkat, 'TINGGI') !== false || $tingkat === 'HIGH') {
+                            $tingkat = 'TINGGI';
+                            $color = '#ef4444';
+                        } else {
+                            $tingkat = 'SEDANG';
+                            $color = '#eab308';
+                        }
+                        $homeHotspotPoints[] = [
+                            'bujur' => (float) ($point['bujur'] ?? 0),
+                            'lintang' => (float) ($point['lintang'] ?? 0),
+                            'tingkat' => $tingkat,
+                            'color' => $color,
+                            'kabupaten' => (string) ($point['kabupaten_kota'] ?? ''),
+                            'kecamatan' => (string) ($point['kecamatan'] ?? ''),
+                            'keterangan' => (string) ($point['keterangan'] ?? ''),
+                        ];
+                    }
+                    $hotspotPointsResult->free();
+                }
+                $stmtHotspot->close();
+            }
+        } elseif ($hotspotPointsTableCheck instanceof mysqli_result) {
+            $hotspotPointsTableCheck->free();
+        }
+    } elseif ($hotspotTableCheck instanceof mysqli_result) {
+        $hotspotTableCheck->free();
+    }
+
 }
 ?>
 
 <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/home.css?v=<?= $versiHomeCSS ?>">
 <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/satelit.css?v=<?= $versiSat ?>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
 <div class="home-page">
 
@@ -328,7 +395,7 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
 
                     <div class="home-section home-berita">
                         <div class="home-section-header">
-                            <h2>Kegiatan Terkini</h2>
+                            <h2>Berita Terkini</h2>
                             <a href="<?php echo BASE_PATH; ?>/berita" class="home-section-link">Lihat Semua</a>
                         </div>
                         <div class="home-berita-list">
@@ -341,7 +408,7 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                                     $newsTitle = (string) ($news["judul"] ?? "");
                                     $newsDesc  = homeExcerpt((string) ($news["deskripsi"] ?? ""), 120);
                                     $newsDate  = homeFormatDate((string) ($news["tanggal_upload"] ?? ""));
-                                    $newsImg   = trim((string) ($news["gambar"] ?? ""));
+                                    $newsImg   = getFirstImage((string) ($news["gambar"] ?? ""));
                                     if ($newsImg !== "" && strpos($newsImg, 'http') === false) {
                                         $newsImg = BASE_PATH . "/" . ltrim($newsImg, '/');
                                     }
@@ -378,7 +445,13 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                                 $bTitle = (string) ($b['judul'] ?? 'Buletin');
                                 $bCover = (string) ($b['gambar_sampul'] ?? '');
                                 if ($bCover !== '' && strpos($bCover, 'http') === false) {
-                                    $bCover = BASE_PATH . '/' . ltrim($bCover, '/');
+                                    $coverRelativePath = ltrim($bCover, '/');
+                                    $coverFilePath = __DIR__ . '/../../public/' . $coverRelativePath;
+                                    if (is_file($coverFilePath)) {
+                                        $bCover = BASE_PATH . '/' . $coverRelativePath;
+                                    } else {
+                                        $bCover = '';
+                                    }
                                 }
                             ?>
                                 <a href="<?php echo BASE_PATH; ?>/buletin-detail?id=<?php echo $bId; ?>" class="home-buletin-card">
@@ -413,6 +486,112 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                 </div>
 
             </div>
+
+            <section class="home-hotspot-section" aria-label="Hotspot dan tingkat kemudahan terbakar">
+                <div class="home-hotspot-grid">
+                    <article class="hsp-card home-hotspot-card">
+                        <div class="home-hotspot-card-header">
+                            <span class="home-hotspot-icon home-hotspot-icon-fire" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 22a7.5 7.5 0 0 0 7.5-7.5c0-3.7-2.5-5.8-5-8.5-.3 2.2-1.2 3.2-2.2 3.8C12.5 6.2 10.5 3.8 7 2c.5 4.2-3 7.3-3 12.5A7.5 7.5 0 0 0 11.5 22c-1.5-1-2-2.1-2-3.5a4.6 4.6 0 0 1 2.2-3.8c.3 1.6 1.5 2.3 2.3 3.4.8 1.1.5 2.6-1.5 3.9Z"/></svg>
+                            </span>
+                            <div>
+                                <h2 class="home-hotspot-card-title">Peta Sebaran Hotspot Terkini</h2>
+                                <p class="home-hotspot-card-subtitle">Titik panas terpantau satelit di Jambi</p>
+                            </div>
+                        </div>
+
+                        <?php if ($homeHotspotDataset): ?>
+                            <?php
+                            $homeHotspotDate = (string) ($homeHotspotDataset['tanggal'] ?? '');
+                            $homeHotspotJam = (string) ($homeHotspotDataset['jam'] ?? 'pagi');
+                            $homeHotspotWaktu = ($homeHotspotJam === 'pagi') ? '00:00 - 23:59' : '00:00 - 16:00';
+                            ?>
+                            <p class="home-hotspot-meta">Data tanggal <?= htmlspecialchars($homeHotspotDate !== '' ? homeFormatDate($homeHotspotDate) : '-', ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($homeHotspotWaktu, ENT_QUOTES, 'UTF-8') ?> WIB</p>
+                        <?php else: ?>
+                            <p class="home-hotspot-meta home-hotspot-empty">Belum ada data hotspot yang dipublikasikan.</p>
+                        <?php endif; ?>
+
+                        <div id="hotspot-map" class="hsp-map home-hotspot-map" aria-label="Peta interaktif sebaran hotspot Jambi"></div>
+                        <div class="hsp-legend home-hotspot-legend">
+                            <span class="hsp-legend-item"><span class="hsp-dot" style="background:#22c55e"></span> Rendah</span>
+                            <span class="hsp-legend-item"><span class="hsp-dot" style="background:#eab308"></span> Sedang</span>
+                            <span class="hsp-legend-item"><span class="hsp-dot" style="background:#ef4444"></span> Tinggi</span>
+                        </div>
+                        <div class="home-hotspot-card-footer">
+                            <a href="<?php echo BASE_PATH; ?>/hotspot">Lihat Detail Hotspot <span aria-hidden="true">&#8594;</span></a>
+                        </div>
+                    </article>
+
+                    <article class="hsp-card home-hotspot-card">
+                        <div class="home-hotspot-card-header">
+                            <span class="home-hotspot-icon home-hotspot-icon-fire" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 22a7.5 7.5 0 0 0 7.5-7.5c0-3.7-2.5-5.8-5-8.5-.3 2.2-1.2 3.2-2.2 3.8C12.5 6.2 10.5 3.8 7 2c.5 4.2-3 7.3-3 12.5A7.5 7.5 0 0 0 11.5 22c-1.5-1-2-2.1-2-3.5a4.6 4.6 0 0 1 2.2-3.8c.3 1.6 1.5 2.3 2.3 3.4.8 1.1.5 2.6-1.5 3.9Z"/></svg>
+                            </span>
+                            <div>
+                                <h2 class="home-hotspot-card-title">Tingkat Kemudahan Terbakar</h2>
+                                <p class="home-hotspot-card-subtitle">Informasi kondisi bahan bakar halus (FFMC)</p>
+                            </div>
+                        </div>
+                        <p class="home-hotspot-meta">Berlaku untuk <?= htmlspecialchars(homeFormatDate(date('Y-m-d')), ENT_QUOTES, 'UTF-8') ?></p>
+                        <div class="home-hotspot-image">
+                            <img src="https://dataweb.bmkg.go.id/cuaca/spartan/06_jambi_ffmc_00.png" alt="Peta tingkat kemudahan terbakar Jambi (FFMC)" loading="lazy">
+                        </div>
+                        <div class="home-hotspot-card-footer">
+                            <a href="https://dataweb.bmkg.go.id/cuaca/spartan/06_jambi_ffmc_00.png" target="_blank" rel="noopener noreferrer">Lihat Gambar Penuh <span aria-hidden="true">&#8594;</span></a>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="home-section home-satellite-section" aria-labelledby="home-satellite-title">
+                <div class="home-section-header">
+                    <h2 id="home-satellite-title">Produk Citra Satelit</h2>
+                    <a href="<?php echo BASE_PATH; ?>/satelit" class="home-section-link">Lihat Semua</a>
+                </div>
+                <div class="home-satellite-grid">
+                    <article class="home-satellite-card">
+                        <div class="home-satellite-card-head">
+                            <span class="home-satellite-category">Himawari-9</span>
+                            <h3 class="home-satellite-card-title">Enhanced IR</h3>
+                        </div>
+                        <div class="sat-card-image-wrap sat-zoomable home-satellite-image" data-src="https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Jambi.png" data-caption="Himawari-9 Enhanced IR">
+                            <img src="https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Jambi.png" alt="Citra Himawari-9 Enhanced IR Jambi" class="sat-card-image" loading="lazy">
+                        </div>
+                        <div class="home-satellite-description">
+                            <p>Memantau suhu puncak awan dan pertumbuhan awan yang berpotensi menjadi Cumulonimbus.</p>
+                        </div>
+                        <a href="https://www.bmkg.go.id/cuaca/satelit/himawari-ir-enhanced" class="home-satellite-more" target="_blank" rel="noopener noreferrer">Selengkapnya <span aria-hidden="true">&#8594;</span></a>
+                    </article>
+
+                    <article class="home-satellite-card">
+                        <div class="home-satellite-card-head">
+                            <span class="home-satellite-category">Himawari-9</span>
+                            <h3 class="home-satellite-card-title">Potential Rainfall</h3>
+                        </div>
+                        <div class="sat-card-image-wrap sat-zoomable home-satellite-image" data-src="https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_RP_Jambi.png" data-caption="Himawari-9 Potential Rainfall">
+                            <img src="https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_RP_Jambi.png" alt="Citra Satelit Himawari-9 Potential Rainfall Jambi" class="sat-card-image" loading="lazy">
+                        </div>
+                        <div class="home-satellite-description">
+                            <p>Mengestimasi potensi curah hujan berdasarkan suhu puncak awan, dari kategori ringan hingga sangat lebat.</p>
+                        </div>
+                        <a href="https://www.bmkg.go.id/cuaca/satelit/himawari-rainfall-potential" class="home-satellite-more" target="_blank" rel="noopener noreferrer">Selengkapnya <span aria-hidden="true">&#8594;</span></a>
+                    </article>
+
+                    <article class="home-satellite-card">
+                        <div class="home-satellite-card-head">
+                            <span class="home-satellite-category">Asap</span>
+                            <h3 class="home-satellite-card-title">Sebaran Asap</h3>
+                        </div>
+                        <div class="sat-card-image-wrap sat-zoomable home-satellite-image" data-src="https://inderaja.bmkg.go.id/Trajektori/Asap.png" data-caption="Sebaran Asap">
+                            <img src="https://inderaja.bmkg.go.id/Trajektori/Asap.png" alt="Citra sebaran asap Indonesia" class="sat-card-image" loading="lazy">
+                        </div>
+                        <div class="home-satellite-description">
+                            <p>Analisis sebaran asap dengan arah angin dan titik panas geohotspot.</p>
+                        </div>
+                        <a href="https://www.bmkg.go.id/cuaca/satelit/citra-sebaran-asap" class="home-satellite-more" target="_blank" rel="noopener noreferrer">Selengkapnya <span aria-hidden="true">&#8594;</span></a>
+                    </article>
+                </div>
+            </section>
         </div>
     </section>
 
@@ -432,7 +611,15 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
 
 <script>
     const BASE_PATH = <?= json_encode(BASE_PATH) ?>;
+    window.HOTSPOT_MAP = {
+        points: <?= json_encode($homeHotspotPoints, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,
+        center: [-1.61, 103.61],
+        zoom: 8
+    };
 </script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="<?php echo BASE_PATH; ?>/assets/js/hotspot.js?v=<?php echo (int) @filemtime(__DIR__ . '/../../public/assets/js/hotspot.js'); ?>"></script>
 <script src="<?php echo BASE_PATH; ?>/assets/js/home.js?v=<?= $versiHomeJS ?>"></script>
+<script src="<?php echo BASE_PATH; ?>/assets/js/satelit.js?v=<?php echo (int) @filemtime(__DIR__ . '/../../public/assets/js/satelit.js'); ?>"></script>
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

@@ -212,23 +212,23 @@ include __DIR__ . '/../../includes/header.php';
     </div>
 
     <aside class="berita-sidebar">
-        <div class="sidebar-box" style="background: #ffffff; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #f1f5f9; position: sticky; top: 20px;">
-            <h4 style="font-size: 16px; font-weight: 700; color: #1e293b; margin: 0 0 16px; border-bottom: 2px solid #2563eb; padding-bottom: 8px; display: flex; align-items: center; gap: 8px;">
-                <svg viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2" style="width:18px;height:18px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+        <div class="popular-panel">
+            <h4 class="popular-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
                 Kegiatan Populer
             </h4>
-            <ul class="popular-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 14px;">
+            <ul class="popular-panel-list">
                 <?php if (count($popularItems) === 0): ?>
-                    <li style="color: #64748b; font-size: 13.5px;">Belum ada kegiatan populer.</li>
+                    <li class="popular-panel-empty">Belum ada kegiatan populer.</li>
                 <?php else: ?>
                     <?php foreach ($popularItems as $pop): ?>
                         <?php $popDate = !empty($pop["tanggal_upload"]) ? date("d M Y", strtotime($pop["tanggal_upload"])) : "-"; ?>
-                        <li style="border-bottom: 1px solid #f1f5f9; padding-bottom: 12px;">
-                            <span style="display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: #94a3b8; margin-bottom: 4px;">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:11px;height:11px;"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                        <li class="popular-panel-item">
+                            <span class="popular-panel-date">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
                                 <?php echo htmlspecialchars($popDate, ENT_QUOTES, "UTF-8"); ?>
                             </span>
-                            <a href="<?php echo BASE_PATH; ?>/kegiatan-terkini-detail?id=<?php echo (int) ($pop["id"] ?? 0); ?>" style="font-size: 14px; font-weight: 600; color: #334155; text-decoration: none; line-height: 1.4; transition: color 0.2s;">
+                            <a class="popular-panel-link" href="<?php echo BASE_PATH; ?>/kegiatan-terkini-detail?id=<?php echo (int) ($pop["id"] ?? 0); ?>">
                                 <?php echo htmlspecialchars((string) ($pop["judul"] ?? ""), ENT_QUOTES, "UTF-8"); ?>
                             </a>
                         </li>

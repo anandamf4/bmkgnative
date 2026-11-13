@@ -42,6 +42,8 @@ document.addEventListener("DOMContentLoaded", function () {
             '<div class="hsp-popup-title">' + escapeHtml(point.kecamatan || "Hotspot") + '</div>' +
             '<div class="hsp-popup-row"><span>Bujur</span><strong>' + escapeHtml(String(point.bujur)) + '</strong></div>' +
             '<div class="hsp-popup-row"><span>Lintang</span><strong>' + escapeHtml(String(point.lintang)) + '</strong></div>' +
+            (point.tanggal ? '<div class="hsp-popup-row"><span>Tanggal Data</span><strong>' + escapeHtml(point.tanggal) + '</strong></div>' : '') +
+            (point.waktu ? '<div class="hsp-popup-row"><span>Waktu</span><strong>' + escapeHtml(point.waktu) + '</strong></div>' : '') +
             '<div class="hsp-popup-row"><span>Tingkat Kepercayaan</span><strong class="hsp-popup-badge" style="background:' + escapeHtml(color) + '">' + escapeHtml(tingkat) + '</strong></div>' +
             '<div class="hsp-popup-row"><span>Kabupaten / Kota</span><strong>' + escapeHtml(point.kabupaten || "-") + '</strong></div>' +
             '<div class="hsp-popup-row"><span>Kecamatan</span><strong>' + escapeHtml(point.kecamatan || "-") + '</strong></div>' +

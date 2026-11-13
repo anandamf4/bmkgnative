@@ -555,26 +555,14 @@ function renderAdminPagination(int $pages, int $page, string $q, string $tglMula
         return BASE_PATH . "/dashboard/berita?" . http_build_query($queryParams) . "#berita-admin-table";
     };
 
-    $html = '<nav class="pagination-nav" aria-label="Navigasi Halaman" style="margin-top: 20px; display: flex; justify-content: flex-end;">';
-    $html .= '<ul class="pagination" style="display: flex; gap: 4px; list-style: none; padding: 0; margin: 0;">';
-
-    if ($page > 1) {
-        $html .= '<li><a href="' . htmlspecialchars($buildUrl($page - 1), ENT_QUOTES, "UTF-8") . '" class="pagination-link" style="padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: #374151;">&lt;</a></li>';
-    }
+    $html = '<div class="pagination" aria-label="Navigasi Halaman">';
 
     for ($i = 1; $i <= $pages; $i++) {
-        if ($i === $page) {
-            $html .= '<li><span class="pagination-link active" style="padding: 6px 12px; background: #2563eb; color: #fff; border-radius: 6px; font-weight: 600;">' . $i . '</span></li>';
-        } else {
-            $html .= '<li><a href="' . htmlspecialchars($buildUrl($i), ENT_QUOTES, "UTF-8") . '" class="pagination-link" style="padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: #374151;">' . $i . '</a></li>';
-        }
+        $activeClass = $i === $page ? " active" : "";
+        $html .= '<a class="' . $activeClass . '" href="' . htmlspecialchars($buildUrl($i), ENT_QUOTES, "UTF-8") . '">' . $i . '</a>';
     }
 
-    if ($page < $pages) {
-        $html .= '<li><a href="' . htmlspecialchars($buildUrl($page + 1), ENT_QUOTES, "UTF-8") . '" class="pagination-link" style="padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: #374151;">&gt;</a></li>';
-    }
-
-    $html .= '</ul></nav>';
+    $html .= '</div>';
     return $html;
 }
 
@@ -1116,6 +1104,7 @@ include __DIR__ . '/../../includes/header.php';
                     <option value="Arsip" <?php echo $adminStatus === "Arsip" ? "selected" : ""; ?>>Arsip</option>
                 </select>
 
+                <div class="dashboard-filter-actions">
                 <button type="submit" class="btn phh-btn-filter-main">
                     <svg viewBox="0 0 24 24" style="width: 15px; height: 15px; fill: currentColor;"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
                     Filter
@@ -1124,6 +1113,7 @@ include __DIR__ . '/../../includes/header.php';
                 <a href="<?php echo BASE_PATH; ?>/dashboard/berita#berita-admin-table" class="btn phh-btn-reset-main" id="berita-admin-reset" title="Refresh / Reset Filter" aria-label="Reset Filter">
                     <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: currentColor;"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
                 </a>
+                </div>
             </form>
         </div>
 
@@ -1251,9 +1241,9 @@ include __DIR__ . '/../../includes/header.php';
                 <p><strong>Status:</strong> <?php echo htmlspecialchars((string) ($item["status"] ?? ""), ENT_QUOTES, "UTF-8"); ?></p>
 
                 <?php if (!empty($galleryImages)): ?>
-                    <div style="margin: 14px 0 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px;">
+                    <div style="margin: 14px 0 10px;">
                         <?php foreach ($galleryImages as $gimg): ?>
-                            <img src="<?php echo htmlspecialchars($gimg, ENT_QUOTES, "UTF-8"); ?>" alt="Gambar berita" style="width:100%; height:110px; object-fit:cover; border-radius:8px; border:1px solid rgba(15,23,42,0.08); background:#f8fafc; display:block;">
+                            <p><img src="<?php echo htmlspecialchars($gimg, ENT_QUOTES, "UTF-8"); ?>" alt="Gambar berita" class="berita-view-image" style="max-width:100%; height:auto; border-radius:6px;"></p>
                         <?php endforeach; ?>
                     </div>
                 <?php elseif (!empty($newsImg)): ?>
@@ -1425,14 +1415,18 @@ document.addEventListener("DOMContentLoaded", function () {
             const link = target.closest("a");
             if (!link) return;
             event.preventDefault();
-            let page = 1;
             try {
-                const href = link.getAttribute("href") || "";
-                const query = href.split("?")[1] || "";
-                const pageFromQuery = new URLSearchParams(query).get("apage");
-                page = Math.max(1, Number(pageFromQuery || "1"));
-            } catch (_) {}
-            loadAdminData(page);
+                const pageFromQuery = new URL(link.href, window.location.href).searchParams.get("apage");
+                const page = Number(pageFromQuery);
+                if (!Number.isInteger(page) || page < 1) {
+                    window.location.assign(link.href);
+                    return;
+                }
+                loadAdminData(page);
+            } catch (err) {
+                console.error("Gagal membaca halaman tujuan berita.", err);
+                window.location.assign(link.href);
+            }
         });
     }
 

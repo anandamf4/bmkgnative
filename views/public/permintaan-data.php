@@ -2,6 +2,8 @@
 $pageTitle = "Permintaan Data - Website Informasi BMKG";
 require_once __DIR__ . '/../../config/koneksi.php';
 require_once __DIR__ . '/../../includes/csrf.php';
+require_once __DIR__ . '/../../includes/ikm.php';
+require_once __DIR__ . '/../../includes/permintaan-data-ticket-security.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -30,12 +32,131 @@ function cleanText(string $value): string
     return is_string($value) ? $value : "";
 }
 
+function storePermintaanKtp(array $upload, string $uploadDirectory, int $maxBytes, array &$errors): string
+{
+    $errorCode = (int) ($upload["error"] ?? UPLOAD_ERR_NO_FILE);
+    if ($errorCode !== UPLOAD_ERR_OK) {
+        $errors[] = $errorCode === UPLOAD_ERR_NO_FILE
+            ? "Upload Kartu Tanda Penduduk (KTP) wajib diisi."
+            : "Upload KTP gagal. Silakan coba kembali.";
+        return "";
+    }
+    if ((int) ($upload["size"] ?? 0) > $maxBytes) {
+        $errors[] = "Ukuran file KTP terlalu besar. Maksimal 20MB.";
+        return "";
+    }
+
+    $tmpPath = (string) ($upload["tmp_name"] ?? "");
+    $extension = strtolower(pathinfo((string) ($upload["name"] ?? ""), PATHINFO_EXTENSION));
+    $mimeExtensions = [
+        "application/pdf" => ["pdf"],
+        "image/jpeg" => ["jpg", "jpeg"],
+        "image/png" => ["png"],
+        "image/webp" => ["webp"],
+    ];
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    if ($finfo === false) {
+        $errors[] = "Tipe file KTP tidak dapat diperiksa.";
+        return "";
+    }
+    $mime = finfo_file($finfo, $tmpPath);
+    finfo_close($finfo);
+
+    if (!is_string($mime) || !isset($mimeExtensions[$mime]) || !in_array($extension, $mimeExtensions[$mime], true)) {
+        $errors[] = "KTP harus berformat PDF, JPG, PNG, atau WEBP.";
+        return "";
+    }
+
+    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0770, true) && !is_dir($uploadDirectory)) {
+        $errors[] = "Folder penyimpanan KTP tidak dapat disiapkan.";
+        return "";
+    }
+
+    $fileName = "ktp-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $extension;
+    if (!move_uploaded_file($tmpPath, $uploadDirectory . DIRECTORY_SEPARATOR . $fileName)) {
+        $errors[] = "Gagal menyimpan file KTP.";
+        return "";
+    }
+
+    return $fileName;
+}
+
 function cleanMultiline(string $value): string
 {
     $value = trim($value);
     $value = preg_replace("/\\r\\n?/", "\n", $value);
     $value = preg_replace("/\\n{3,}/", "\n\n", $value);
     return is_string($value) ? $value : "";
+}
+
+function formatTanggalIndoPublic(string $date): string
+{
+    if (!preg_match("/^\\d{4}-\\d{2}-\\d{2}$/", $date)) {
+        return $date;
+    }
+    $months = [
+        "01" => "Januari", "02" => "Februari", "03" => "Maret", "04" => "April",
+        "05" => "Mei", "06" => "Juni", "07" => "Juli", "08" => "Agustus",
+        "09" => "September", "10" => "Oktober", "11" => "November", "12" => "Desember",
+    ];
+    [$year, $month, $day] = explode("-", $date);
+    return (int) $day . " " . ($months[$month] ?? $month) . " " . $year;
+}
+
+function formatTanggalUnggahHasilPenelitian(string $filePath): string
+{
+    $fileName = basename($filePath);
+    if (preg_match('/^hasil-penelitian-(\d{14})-[a-f0-9]{8}\.pdf$/i', $fileName, $matches) !== 1) {
+        return "Tanggal unggah tidak tersedia";
+    }
+
+    $uploadedAt = DateTimeImmutable::createFromFormat("!YmdHis", $matches[1]);
+    if ($uploadedAt === false || $uploadedAt->format("YmdHis") !== $matches[1]) {
+        return "Tanggal unggah tidak tersedia";
+    }
+
+    return formatTanggalIndoPublic($uploadedAt->format("Y-m-d"));
+}
+
+function storePermintaanPdfUpload(array $upload, string $uploadDirectory, string $filePrefix, int $maxBytes, bool $required, array &$errors, string $requiredMessage, string $relativeDirectory = "assets/uploads/permintaan-data"): string
+{
+    $errorCode = (int) ($upload["error"] ?? UPLOAD_ERR_NO_FILE);
+    if ($errorCode === UPLOAD_ERR_NO_FILE && !$required) {
+        return "";
+    }
+    if ($errorCode !== UPLOAD_ERR_OK) {
+        $errors[] = $errorCode === UPLOAD_ERR_NO_FILE ? $requiredMessage : "Upload dokumen PDF gagal. Silakan coba kembali.";
+        return "";
+    }
+    if ((int) ($upload["size"] ?? 0) > $maxBytes) {
+        $errors[] = "Ukuran dokumen PDF terlalu besar. Maksimal 20MB.";
+        return "";
+    }
+
+    $tmpPath = (string) ($upload["tmp_name"] ?? "");
+    $extension = strtolower(pathinfo((string) ($upload["name"] ?? ""), PATHINFO_EXTENSION));
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    if ($finfo === false) {
+        $errors[] = "Tipe dokumen PDF tidak dapat diperiksa.";
+        return "";
+    }
+    $mime = finfo_file($finfo, $tmpPath);
+    finfo_close($finfo);
+    if ($extension !== "pdf" || $mime !== "application/pdf") {
+        $errors[] = "Dokumen harus berformat PDF.";
+        return "";
+    }
+
+    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0770, true) && !is_dir($uploadDirectory)) {
+        $errors[] = "Folder penyimpanan dokumen tidak dapat disiapkan.";
+        return "";
+    }
+    $fileName = $filePrefix . "-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . ".pdf";
+    if (!move_uploaded_file($tmpPath, $uploadDirectory . DIRECTORY_SEPARATOR . $fileName)) {
+        $errors[] = "Gagal menyimpan dokumen PDF.";
+        return "";
+    }
+    return trim($relativeDirectory, "/") . "/" . $fileName;
 }
 
 function ensurePermintaanDataTable(mysqli $koneksi): void
@@ -45,6 +166,7 @@ function ensurePermintaanDataTable(mysqli $koneksi): void
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             nama_lengkap VARCHAR(150) NOT NULL,
             email VARCHAR(150) NOT NULL,
+            file_ktp VARCHAR(255) NULL DEFAULT NULL,
             no_hp_wa VARCHAR(30) NOT NULL,
             tanggal_permintaan_data DATE NOT NULL,
             kebutuhan_data TEXT NOT NULL,
@@ -61,6 +183,11 @@ function ensurePermintaanDataTable(mysqli $koneksi): void
             status_permintaan VARCHAR(50) NOT NULL DEFAULT 'Diterima',
             bukti_pembayaran VARCHAR(255) NULL DEFAULT NULL,
             bukti_kuesioner VARCHAR(255) NULL DEFAULT NULL,
+            tarif_nol_rupiah TINYINT(1) NOT NULL DEFAULT 0,
+            surat_tarif_nol_rupiah VARCHAR(255) NULL DEFAULT NULL,
+            surat_pernyataan_nol_rupiah VARCHAR(255) NULL DEFAULT NULL,
+            tenggat_hasil_penelitian DATE NULL DEFAULT NULL,
+            file_hasil_penelitian VARCHAR(255) NULL DEFAULT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             UNIQUE KEY (nomor_tiket)
@@ -79,6 +206,14 @@ function ensurePermintaanDataTable(mysqli $koneksi): void
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
 
+    $koneksi->query(
+        "CREATE TABLE IF NOT EXISTS permintaan_data_pengaturan (
+            id TINYINT UNSIGNED PRIMARY KEY,
+            nomor_contact_person VARCHAR(30) NOT NULL DEFAULT ''
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $koneksi->query("INSERT IGNORE INTO permintaan_data_pengaturan (id, nomor_contact_person) VALUES (1, '')");
+
     // Pastikan kolom baru dan modifikasi kolom lama
     $koneksi->query("ALTER TABLE permintaan_data MODIFY COLUMN kegiatan_pemanfaatan VARCHAR(120) NOT NULL DEFAULT ''");
     $koneksi->query("ALTER TABLE permintaan_data MODIFY COLUMN surat_permohonan VARCHAR(255) NOT NULL DEFAULT ''");
@@ -86,6 +221,7 @@ function ensurePermintaanDataTable(mysqli $koneksi): void
     $cols = [
         'instansi' => "VARCHAR(255) NOT NULL DEFAULT ''",
         'jabatan' => "VARCHAR(150) NOT NULL DEFAULT ''",
+        'file_ktp' => "VARCHAR(255) NULL DEFAULT NULL",
         'alamat' => "TEXT NOT NULL",
         'periode_waktu' => "VARCHAR(255) NOT NULL DEFAULT ''",
         'lokasi_wilayah' => "VARCHAR(255) NOT NULL DEFAULT ''",
@@ -96,7 +232,12 @@ function ensurePermintaanDataTable(mysqli $koneksi): void
         'bukti_kuesioner' => "VARCHAR(255) NULL DEFAULT NULL",
         'file_instruksi' => "VARCHAR(255) NULL DEFAULT NULL",
         'file_data' => "VARCHAR(255) NULL DEFAULT NULL",
-        'proposal' => "VARCHAR(255) NULL DEFAULT NULL"
+        'proposal' => "VARCHAR(255) NULL DEFAULT NULL",
+        'tarif_nol_rupiah' => "TINYINT(1) NOT NULL DEFAULT 0",
+        'surat_tarif_nol_rupiah' => "VARCHAR(255) NULL DEFAULT NULL",
+        'surat_pernyataan_nol_rupiah' => "VARCHAR(255) NULL DEFAULT NULL",
+        'tenggat_hasil_penelitian' => "DATE NULL DEFAULT NULL",
+        'file_hasil_penelitian' => "VARCHAR(255) NULL DEFAULT NULL"
     ];
     foreach ($cols as $colName => $colDef) {
         if (!array_key_exists($colName, $cols)) {
@@ -116,9 +257,7 @@ function ensurePermintaanDataTable(mysqli $koneksi): void
     if ($oldRows instanceof mysqli_result) {
         while ($row = $oldRows->fetch_assoc()) {
             $id = $row['id'];
-            $datePart = date("dmy", strtotime($row['tanggal_permintaan_data']));
-            $seq = str_pad($id, 4, "0", STR_PAD_LEFT);
-            $ticket = "BMKG-JMB-{$datePart}-{$seq}";
+            $ticket = generatePermintaanTicketNumber((string) $row['tanggal_permintaan_data']);
             $stmtUp = $koneksi->prepare("UPDATE permintaan_data SET nomor_tiket = ?, status_permintaan = 'Diterima' WHERE id = ?");
             if ($stmtUp) {
                 $stmtUp->bind_param("si", $ticket, $id);
@@ -132,6 +271,18 @@ function ensurePermintaanDataTable(mysqli $koneksi): void
 
 ensurePermintaanDataTable($koneksi);
 
+$contactPersonNumber = '';
+$contactPersonResult = $koneksi->query("SELECT nomor_contact_person FROM permintaan_data_pengaturan WHERE id = 1 LIMIT 1");
+if ($contactPersonResult instanceof mysqli_result) {
+    $contactPersonRow = $contactPersonResult->fetch_assoc();
+    $contactPersonNumber = trim((string) ($contactPersonRow['nomor_contact_person'] ?? ''));
+    $contactPersonResult->free();
+}
+$contactPersonWhatsapp = preg_replace('/\D/', '', $contactPersonNumber);
+if (is_string($contactPersonWhatsapp) && str_starts_with($contactPersonWhatsapp, '0')) {
+    $contactPersonWhatsapp = '62' . substr($contactPersonWhatsapp, 1);
+}
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     // Verifikasi CSRF token sebelum memproses action apapun
     if (!verify_csrf_token()) {
@@ -142,6 +293,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     $action = (string) ($_POST["action"] ?? "create");
+    $ticketProtectedActions = ["check_ticket", "upload_bukti_pembayaran", "upload_bukti_kuesioner", "upload_hasil_penelitian"];
+    if (in_array($action, $ticketProtectedActions, true)) {
+        $retryAfter = consumePermintaanTicketAttempt($koneksi);
+        if ($retryAfter > 0) {
+            $retryMinutes = (int) ceil($retryAfter / 60);
+            $_SESSION["flash_message"] = "Batas percobaan pengecekan tiket tercapai. Silakan coba lagi dalam {$retryMinutes} menit.";
+            $_SESSION["flash_type"] = "error";
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
+        }
+    }
 
     if ($action === "create") {
         $nama = cleanText((string) ($_POST["nama_lengkap"] ?? ""));
@@ -153,24 +315,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $kebutuhanData = cleanMultiline((string) ($_POST["kebutuhan_data"] ?? ""));
         $periodeWaktu = cleanText((string) ($_POST["periode_waktu"] ?? ""));
         $lokasiWilayah = cleanText((string) ($_POST["lokasi_wilayah"] ?? ""));
-        $caraPengambilan = cleanText((string) ($_POST["cara_pengambilan"] ?? ""));
+        $caraPengambilan = "Diunggah melalui Website";
+        $tarifNolRupiah = (string) ($_POST["tarif_nol_rupiah"] ?? "") === "1" ? 1 : 0;
         $tanggalPermintaan = date("Y-m-d");
-
-        $allowedCara = ["mengambil langsung", "Pos", "Kurir", "Faximile", "Email"];
 
         $errors = [];
         if ($nama === "") $errors[] = "Nama wajib diisi.";
         if ($instansi === "") $errors[] = "Nama Instansi/Perusahaan wajib diisi.";
-        if ($jabatan === "") $errors[] = "Jabatan wajib diisi.";
+        if ($jabatan === "") $errors[] = "Status/Jabatan wajib diisi.";
         if ($alamat === "") $errors[] = "Alamat wajib diisi.";
         if ($noHpWa === "") $errors[] = "No. Handphone wajib diisi.";
         if ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = "Email wajib diisi dengan format valid.";
         if ($kebutuhanData === "") $errors[] = "Rincian Informasi/jasa yang diperlukan wajib diisi.";
         if ($periodeWaktu === "") $errors[] = "Periode/tanggal/jam wajib diisi.";
         if ($lokasiWilayah === "") $errors[] = "Lokasi/Wilayah wajib diisi.";
-        if (!in_array($caraPengambilan, $allowedCara, true)) $errors[] = "Cara Pengambilan Informasi wajib dipilih.";
 
         $suratPath = "";
+        $fileKtp = "";
         $hasNewFile = isset($_FILES["surat_permohonan"]) && is_array($_FILES["surat_permohonan"]) && (($_FILES["surat_permohonan"]["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE);
         if (!$hasNewFile) {
             $errors[] = "Upload Surat Permohonan (PDF) wajib diisi.";
@@ -200,6 +361,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         $proposalPath = "";
         $hasProposalFile = isset($_FILES["proposal"]) && is_array($_FILES["proposal"]) && (($_FILES["proposal"]["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE);
+        if ($tarifNolRupiah === 1 && !$hasProposalFile) {
+            $errors[] = "Proposal wajib diunggah untuk permintaan tarif nol rupiah.";
+        }
         if ($hasProposalFile) {
             if (($_FILES["proposal"]["error"] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
                 $errors[] = "Upload proposal gagal. Kode error: " . (int) ($_FILES["proposal"]["error"] ?? 0);
@@ -224,41 +388,100 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
         }
 
+        $suratTarifNolPath = "";
+        $suratPernyataanNolPath = "";
+        if ($tarifNolRupiah === 1) {
+            $suratTarifNolPath = storePermintaanPdfUpload(
+                is_array($_FILES["surat_tarif_nol_rupiah"] ?? null) ? $_FILES["surat_tarif_nol_rupiah"] : [],
+                $uploadDirFs,
+                "surat-tarif-nol-rupiah",
+                $maxPdfBytes,
+                true,
+                $errors,
+                "Surat Permohonan Tarif Nol Rupiah wajib diunggah."
+            );
+            $suratPernyataanNolPath = storePermintaanPdfUpload(
+                is_array($_FILES["surat_pernyataan_nol_rupiah"] ?? null) ? $_FILES["surat_pernyataan_nol_rupiah"] : [],
+                $uploadDirFs,
+                "surat-pernyataan-nol-rupiah",
+                $maxPdfBytes,
+                true,
+                $errors,
+                "Surat Pernyataan wajib diunggah."
+            );
+        }
+
+        $ktpUploadDirectory = __DIR__ . "/../../storage/permintaan-data-ktp";
+        $fileKtp = storePermintaanKtp(
+            is_array($_FILES["file_ktp"] ?? null) ? $_FILES["file_ktp"] : [],
+            $ktpUploadDirectory,
+            $maxPdfBytes,
+            $errors
+        );
+
         if (count($errors) > 0) {
+            foreach ([$suratPath, $proposalPath, $suratTarifNolPath, $suratPernyataanNolPath] as $uploadedPath) {
+                if ($uploadedPath !== "") {
+                    $uploadedFile = __DIR__ . "/../../public/" . ltrim($uploadedPath, "/");
+                    if (is_file($uploadedFile)) {
+                        unlink($uploadedFile);
+                    }
+                }
+            }
+            if ($fileKtp !== "" && is_file($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp)) {
+                unlink($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp);
+            }
             $_SESSION["flash_message"] = implode(" ", $errors);
             $_SESSION["flash_type"] = "error";
             header("Location: " . BASE_PATH . "/permintaan-data");
             exit;
         } else {
-            // Generate ticket
-            $todayPattern = "BMKG-JMB-" . date("dmy") . "-%";
-            $stmtSeq = $koneksi->prepare("SELECT COUNT(*) AS total FROM permintaan_data WHERE nomor_tiket LIKE ?");
-            $seqCount = 0;
-            if ($stmtSeq) {
-                $stmtSeq->bind_param("s", $todayPattern);
-                $stmtSeq->execute();
-                $resSeq = $stmtSeq->get_result();
-                $rowSeq = $resSeq ? $resSeq->fetch_assoc() : null;
-                $seqCount = $rowSeq ? (int) $rowSeq['total'] : 0;
-                if ($resSeq) $resSeq->free();
-                $stmtSeq->close();
-            }
-            $nextSeq = str_pad($seqCount + 1, 4, "0", STR_PAD_LEFT);
-            $nomorTiket = "BMKG-JMB-" . date("dmy") . "-" . $nextSeq;
-
-            $stmt = $koneksi->prepare("INSERT INTO permintaan_data (nama_lengkap, email, no_hp_wa, kebutuhan_data, surat_permohonan, proposal, status, instansi, jabatan, alamat, periode_waktu, lokasi_wilayah, cara_pengambilan, nomor_tiket, status_permintaan, tanggal_permintaan_data) VALUES (?, ?, ?, ?, ?, ?, 'belum selesai', ?, ?, ?, ?, ?, ?, ?, 'Diterima', ?)");
+            $stmt = $koneksi->prepare("INSERT INTO permintaan_data (nama_lengkap, email, file_ktp, no_hp_wa, kebutuhan_data, surat_permohonan, proposal, status, instansi, jabatan, alamat, periode_waktu, lokasi_wilayah, cara_pengambilan, nomor_tiket, status_permintaan, tanggal_permintaan_data, tarif_nol_rupiah, surat_tarif_nol_rupiah, surat_pernyataan_nol_rupiah) VALUES (?, ?, ?, ?, ?, ?, ?, 'belum selesai', ?, ?, ?, ?, ?, ?, ?, 'Diterima', ?, ?, ?, ?)");
             if ($stmt) {
-                $stmt->bind_param("ssssssssssssss", $nama, $email, $noHpWa, $kebutuhanData, $suratPath, $proposalPath, $instansi, $jabatan, $alamat, $periodeWaktu, $lokasiWilayah, $caraPengambilan, $nomorTiket, $tanggalPermintaan);
-                $ok = $stmt->execute();
+                $nomorTiket = '';
+                $ok = false;
+                for ($ticketAttempt = 0; $ticketAttempt < 5; $ticketAttempt++) {
+                    $nomorTiket = generatePermintaanTicketNumber($tanggalPermintaan);
+                    $stmt->bind_param("sssssssssssssssiss", $nama, $email, $fileKtp, $noHpWa, $kebutuhanData, $suratPath, $proposalPath, $instansi, $jabatan, $alamat, $periodeWaktu, $lokasiWilayah, $caraPengambilan, $nomorTiket, $tanggalPermintaan, $tarifNolRupiah, $suratTarifNolPath, $suratPernyataanNolPath);
+                    $ok = $stmt->execute();
+                    if ($ok || $stmt->errno !== 1062) {
+                        break;
+                    }
+                }
                 $stmt->close();
                 if ($ok) {
                     $_SESSION["success_ticket"] = $nomorTiket;
                     header("Location: " . BASE_PATH . "/permintaan-data?success=1");
                     exit;
                 } else {
+                    foreach ([$suratPath, $proposalPath, $suratTarifNolPath, $suratPernyataanNolPath] as $uploadedPath) {
+                        if ($uploadedPath !== "") {
+                            $uploadedFile = __DIR__ . "/../../public/" . ltrim($uploadedPath, "/");
+                            if (is_file($uploadedFile)) {
+                                unlink($uploadedFile);
+                            }
+                        }
+                    }
+                    if ($fileKtp !== "" && is_file($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp)) {
+                        unlink($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp);
+                    }
                     $_SESSION["flash_message"] = "Gagal menyimpan permintaan data.";
                     $_SESSION["flash_type"] = "error";
                 }
+            } else {
+                foreach ([$suratPath, $proposalPath, $suratTarifNolPath, $suratPernyataanNolPath] as $uploadedPath) {
+                    if ($uploadedPath !== "") {
+                        $uploadedFile = __DIR__ . "/../../public/" . ltrim($uploadedPath, "/");
+                        if (is_file($uploadedFile)) {
+                            unlink($uploadedFile);
+                        }
+                    }
+                }
+                if ($fileKtp !== "" && is_file($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp)) {
+                    unlink($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp);
+                }
+                $_SESSION["flash_message"] = "Gagal menyiapkan penyimpanan permintaan data.";
+                $_SESSION["flash_type"] = "error";
             }
         }
         header("Location: " . BASE_PATH . "/permintaan-data");
@@ -357,15 +580,120 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["flash_message"] = implode(" ", $errors);
             $_SESSION["flash_type"] = "error";
         } else {
-            $stmt = $koneksi->prepare("UPDATE permintaan_data SET bukti_kuesioner = ?, status_permintaan = 'Terima data & Selesai', status = 'selesai' WHERE nomor_tiket = ?");
+            $isZeroRate = false;
+            $ticketStatus = "";
+            $stmtTicket = $koneksi->prepare("SELECT tarif_nol_rupiah, status_permintaan, file_data, tenggat_hasil_penelitian FROM permintaan_data WHERE nomor_tiket = ? LIMIT 1");
+            if ($stmtTicket) {
+                $stmtTicket->bind_param("s", $tiketNo);
+                $stmtTicket->execute();
+                $ticketResult = $stmtTicket->get_result();
+                $ticketRow = $ticketResult ? $ticketResult->fetch_assoc() : null;
+                if ($ticketRow) {
+                    $isZeroRate = (int) ($ticketRow["tarif_nol_rupiah"] ?? 0) === 1;
+                    $ticketStatus = (string) ($ticketRow["status_permintaan"] ?? "");
+                }
+                if ($ticketResult) $ticketResult->free();
+                $stmtTicket->close();
+            }
+            $ok = false;
+            if ($ticketStatus !== "Pengisian Kuesioner") {
+                $errors[] = "Permintaan ini belum berada pada tahap pengisian kuesioner.";
+            } elseif ($isZeroRate && (trim((string) ($ticketRow["file_data"] ?? "")) === "" || trim((string) ($ticketRow["tenggat_hasil_penelitian"] ?? "")) === "")) {
+                $errors[] = "Berkas data dan tenggat hasil penelitian belum tersedia. Silakan hubungi petugas.";
+            } else {
+                $nextStatus = $isZeroRate ? "Terima Data & Unggah Hasil" : "Terima data & Selesai";
+                $requestStatus = $isZeroRate ? "belum selesai" : "selesai";
+                $stmt = $koneksi->prepare("UPDATE permintaan_data SET bukti_kuesioner = ?, status_permintaan = ?, status = ? WHERE nomor_tiket = ? AND status_permintaan = 'Pengisian Kuesioner'");
+                if ($stmt) {
+                    $stmt->bind_param("ssss", $filePath, $nextStatus, $requestStatus, $tiketNo);
+                    $ok = $stmt->execute() && $stmt->affected_rows === 1;
+                    $stmt->close();
+                }
+                if (!$ok) {
+                    $errors[] = "Gagal menyimpan bukti kuesioner. Silakan coba kembali.";
+                }
+            }
+            if (count($errors) > 0 && $filePath !== "") {
+                $savedFile = __DIR__ . "/../../public/" . ltrim($filePath, "/");
+                if (is_file($savedFile)) unlink($savedFile);
+            }
+            $_SESSION["flash_message"] = count($errors) > 0
+                ? implode(" ", $errors)
+                : ($isZeroRate
+                    ? "Bukti kuesioner berhasil diunggah. Data Anda kini dapat diunduh; setelah itu unggah hasil penelitian sebelum tanggal tenggat."
+                    : "Bukti kuesioner berhasil diunggah. Proses permintaan data Anda telah selesai.");
+            $_SESSION["flash_type"] = count($errors) > 0 ? "error" : "success";
+        }
+        $_SESSION["searched_ticket_no"] = $tiketNo;
+        header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+        exit;
+    }
+
+    if ($action === "upload_hasil_penelitian") {
+        $tiketNo = cleanText((string) ($_POST["nomor_tiket"] ?? ""));
+        $errors = [];
+        $isZeroRate = false;
+        $ticketStatus = "";
+        $deadline = "";
+        $stmtTicket = $koneksi->prepare("SELECT tarif_nol_rupiah, status_permintaan, tenggat_hasil_penelitian, file_data, bukti_kuesioner FROM permintaan_data WHERE nomor_tiket = ? LIMIT 1");
+        if ($stmtTicket) {
+            $stmtTicket->bind_param("s", $tiketNo);
+            $stmtTicket->execute();
+            $ticketResult = $stmtTicket->get_result();
+            $ticketRow = $ticketResult ? $ticketResult->fetch_assoc() : null;
+            if ($ticketRow) {
+                $isZeroRate = (int) ($ticketRow["tarif_nol_rupiah"] ?? 0) === 1;
+                $ticketStatus = (string) ($ticketRow["status_permintaan"] ?? "");
+                $deadline = (string) ($ticketRow["tenggat_hasil_penelitian"] ?? "");
+            }
+            if ($ticketResult) $ticketResult->free();
+            $stmtTicket->close();
+        }
+
+        if (!$isZeroRate || !in_array($ticketStatus, ["Terima Data & Unggah Hasil", "Terima Data"], true)) {
+            $errors[] = "Unggah hasil penelitian hanya tersedia untuk permintaan tarif nol rupiah pada tahap Terima Data & Unggah Hasil.";
+        } elseif (trim((string) ($ticketRow["file_data"] ?? "")) === "" || trim((string) ($ticketRow["bukti_kuesioner"] ?? "")) === "" || $deadline === "") {
+            $errors[] = "Berkas data, bukti kuesioner, dan tenggat hasil penelitian harus tersedia sebelum hasil penelitian diunggah.";
+        }
+
+        $filePath = "";
+        if (count($errors) === 0) {
+            $filePath = storePermintaanPdfUpload(
+                is_array($_FILES["file_hasil_penelitian"] ?? null) ? $_FILES["file_hasil_penelitian"] : [],
+                __DIR__ . "/../../public/assets/uploads/hasil-penelitian",
+                "hasil-penelitian",
+                $maxPdfBytes,
+                true,
+                $errors,
+                "File hasil penelitian wajib diunggah.",
+                "assets/uploads/hasil-penelitian"
+            );
+        }
+
+        $ok = false;
+        if (count($errors) === 0) {
+            $stmt = $koneksi->prepare("UPDATE permintaan_data SET file_hasil_penelitian = ?, status_permintaan = 'Selesai', status = 'selesai' WHERE nomor_tiket = ? AND tarif_nol_rupiah = 1 AND status_permintaan = ?");
             if ($stmt) {
-                $stmt->bind_param("ss", $filePath, $tiketNo);
-                $ok = $stmt->execute();
+                $stmt->bind_param("sss", $filePath, $tiketNo, $ticketStatus);
+                $ok = $stmt->execute() && $stmt->affected_rows === 1;
                 $stmt->close();
-                $_SESSION["flash_message"] = $ok ? "Bukti kuesioner berhasil diunggah. Status Anda kini telah selesai dan berkas data siap diunduh." : "Gagal menyimpan bukti kuesioner.";
-                $_SESSION["flash_type"] = $ok ? "success" : "error";
+            }
+            if (!$ok) {
+                $errors[] = "Gagal menyimpan hasil penelitian. Silakan coba kembali.";
+                if ($filePath !== "") {
+                    $savedFile = __DIR__ . "/../../public/" . ltrim($filePath, "/");
+                    if (is_file($savedFile)) unlink($savedFile);
+                }
             }
         }
+
+        $isLate = $deadline !== "" && $deadline < date("Y-m-d");
+        $_SESSION["flash_message"] = count($errors) > 0
+            ? implode(" ", $errors)
+            : ($isLate
+                ? "Hasil penelitian berhasil diunggah setelah tenggat. Permintaan data telah selesai."
+                : "Hasil penelitian berhasil diunggah. Permintaan data telah selesai.");
+        $_SESSION["flash_type"] = count($errors) > 0 ? "error" : "success";
         $_SESSION["searched_ticket_no"] = $tiketNo;
         header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
         exit;
@@ -389,21 +717,8 @@ if ($docsRes instanceof mysqli_result) {
     $docsRes->free();
 }
 
-// Ambil kuesioner link
-$ikmLink = "";
-$stmtGet = $koneksi->prepare("SELECT link_url FROM ikm_link WHERE id = 1 LIMIT 1");
-if ($stmtGet) {
-    $stmtGet->execute();
-    $res = $stmtGet->get_result();
-    $row = ($res instanceof mysqli_result) ? $res->fetch_assoc() : null;
-    if ($res instanceof mysqli_result) {
-        $res->free();
-    }
-    $stmtGet->close();
-    if (is_array($row)) {
-        $ikmLink = (string) ($row["link_url"] ?? "");
-    }
-}
+ensureIkmLinkTable($koneksi);
+$ikmLinks = getIkmLinks($koneksi);
 
 // Cari tiket jika di-request
 $searchedTicket = null;
@@ -434,6 +749,7 @@ if (isset($_GET['success']) && $_GET['success'] === '1' && isset($_SESSION['succ
         $stmtSuccess->close();
     }
 }
+$successTicketIsZeroRate = is_array($successTicket) && (int) ($successTicket["tarif_nol_rupiah"] ?? 0) === 1;
 
 include __DIR__ . '/../../includes/header.php';
 ?>
@@ -460,27 +776,32 @@ include __DIR__ . '/../../includes/header.php';
             </div>
             <div>
                 <h3 style="margin: 0; color: #166534; font-size: 16px; font-weight: 700;">Permintaan Data Berhasil Diajukan!</h3>
-                <p style="margin: 3px 0 0 0; color: #15803d; font-size: 13px;">Terima kasih, permintaan data Anda telah kami terima dan sedang diproses. Gunakan e-ticket di bawah ini untuk memantau status permintaan.</p>
+                <p style="margin: 3px 0 0 0; color: #15803d; font-size: 13px;"><?php echo $successTicketIsZeroRate
+                    ? 'Permohonan Tarif Nol Rupiah Anda telah kami terima. Simpan e-ticket ini untuk memantau proses verifikasi, penyerahan data, dan kewajiban unggah hasil penelitian.'
+                    : 'Terima kasih, permintaan data Anda telah kami terima dan sedang diproses. Gunakan e-ticket di bawah ini untuk memantau status permintaan.'; ?></p>
             </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 25px; margin-bottom: 25px;">
             <!-- E-Ticket Card (Printable Area) -->
-            <div id="ticket-print-area" style="border: 2px dashed #86efac; border-radius: 12px; background: #f0fdf4; padding: 25px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; min-height: 200px;">
+            <div id="ticket-print-area" style="border: 2px dashed <?php echo $successTicketIsZeroRate ? '#34d399' : '#86efac'; ?>; border-radius: 12px; background: <?php echo $successTicketIsZeroRate ? 'linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 58%, #eff6ff 100%)' : '#f0fdf4'; ?>; padding: 25px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; min-height: 200px; box-shadow: <?php echo $successTicketIsZeroRate ? '0 8px 24px rgba(16, 185, 129, 0.10)' : 'none'; ?>;">
                 <!-- Decorative Ticket Notches -->
-                <div style="position: absolute; left: -10px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; background: #fff; border-right: 1px solid #86efac;"></div>
-                <div style="position: absolute; right: -10px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; background: #fff; border-left: 1px solid #86efac;"></div>
+                <div style="position: absolute; left: -10px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; background: #fff; border-right: 1px solid <?php echo $successTicketIsZeroRate ? '#34d399' : '#86efac'; ?>;"></div>
+                <div style="position: absolute; right: -10px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; background: #fff; border-left: 1px solid <?php echo $successTicketIsZeroRate ? '#34d399' : '#86efac'; ?>;"></div>
                 
                 <div>
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 15px;">
                         <svg viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2" style="width:22px;height:22px;"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
                         <span style="font-size: 12px; font-weight: bold; color: #166534; letter-spacing: 1px;">E-TICKET PERMINTAAN DATA</span>
+                        <span style="display: inline-flex; padding: 4px 9px; border: 1px solid <?php echo $successTicketIsZeroRate ? '#86efac' : '#bfdbfe'; ?>; border-radius: 999px; background: <?php echo $successTicketIsZeroRate ? '#dcfce7' : '#dbeafe'; ?>; color: <?php echo $successTicketIsZeroRate ? '#166534' : '#1e40af'; ?>; font-size: 9px; font-weight: 800; letter-spacing: .4px; white-space: nowrap;"><?php echo $successTicketIsZeroRate ? 'TARIF NOL RUPIAH' : 'TARIF PNBP'; ?></span>
                     </div>
-                    <h2 style="font-size: 28px; font-weight: 800; color: #14532d; margin: 0 0 10px 0; letter-spacing: 0.5px;"><?php echo htmlspecialchars($successTicket['nomor_tiket']); ?></h2>
-                    <p style="margin: 0; color: #166534; font-size: 13px;">Gunakan e-ticket ini untuk mengecek status permintaan data Anda.</p>
+                    <h2 style="font-size: 28px; font-weight: 800; color: #14532d; margin: 0 0 10px 0; letter-spacing: 0.5px;"><?php echo htmlspecialchars($successTicket['nomor_tiket'], ENT_QUOTES, 'UTF-8'); ?></h2>
+                    <p style="margin: 0; color: #166534; font-size: 13px;"><?php echo $successTicketIsZeroRate
+                        ? 'Simpan nomor tiket ini. Tidak ada tahap pembayaran PNBP pada permohonan ini.'
+                        : 'Gunakan e-ticket ini untuk mengecek status permintaan data Anda.'; ?></p>
                 </div>
 
-                <div style="display: flex; gap: 40px; border-top: 1px dashed #bbf7d0; padding-top: 15px; margin-top: 20px;">
+                <div style="display: flex; gap: 40px; border-top: 1px dashed <?php echo $successTicketIsZeroRate ? '#a7f3d0' : '#bbf7d0'; ?>; padding-top: 15px; margin-top: 20px;">
                     <div>
                         <div style="font-size: 11px; color: #166534; font-weight: 600; text-transform: uppercase;">Tanggal Pengajuan</div>
                         <div style="font-size: 13px; font-weight: 700; color: #14532d; margin-top: 2px;"><?php echo htmlspecialchars(date("d F Y", strtotime($successTicket['tanggal_permintaan_data'])), ENT_QUOTES, 'UTF-8'); ?></div>
@@ -498,15 +819,45 @@ include __DIR__ . '/../../includes/header.php';
                     <h4 style="margin: 0 0 8px 0; color: #0f172a; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
                         <svg viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" style="width:15px;height:15px;"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg> Apa selanjutnya?
                     </h4>
-                    <p style="margin: 0; color: #475569; font-size: 12px; line-height: 1.5;">Permintaan data Anda akan kami proses sesuai dengan ketentuan yang berlaku. Anda akan menerima notifikasi melalui email setelah terdapat pembaruan status permintaan.</p>
+                    <p style="margin: 0; color: #475569; font-size: 12px; line-height: 1.5;"><?php echo $successTicketIsZeroRate
+                        ? 'Petugas akan memeriksa kelengkapan berkas dan memproses permohonan tanpa tahap pembayaran PNBP. Pantau perubahan status secara berkala menggunakan e-ticket ini.'
+                        : 'Permintaan data Anda akan kami proses sesuai dengan ketentuan yang berlaku. Anda akan menerima notifikasi melalui email setelah terdapat pembaruan status permintaan.'; ?></p>
                 </div>
                 <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; background: #f8fafc;">
                     <h4 style="margin: 0 0 8px 0; color: #0f172a; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
                         <svg viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" style="width:15px;height:15px;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg> Cara mengecek status
                     </h4>
-                    <p style="margin: 0; color: #475569; font-size: 12px; line-height: 1.5;">Gunakan e-ticket di samping pada menu <strong>"Cek E-Tiket Permintaan"</strong> untuk melihat status terbaru permintaan data Anda.</p>
+                    <p style="margin: 0; color: #475569; font-size: 12px; line-height: 1.5;"><?php echo $successTicketIsZeroRate
+                        ? 'Gunakan nomor ini pada menu <strong>"Cek E-Tiket Permintaan"</strong>. Setelah data diterima, unggah softfile hasil penelitian sesuai tenggat yang ditetapkan petugas.'
+                        : 'Gunakan e-ticket di samping pada menu <strong>"Cek E-Tiket Permintaan"</strong> untuk melihat status terbaru permintaan data Anda.'; ?></p>
                 </div>
             </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px; margin: 12px 0;">
+        <div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; margin: 0; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff;">
+            <div style="display: flex; flex: 0 0 34px; height: 34px; align-items: center; justify-content: center; border-radius: 8px; background: #dbeafe; color: #1d4ed8;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width: 18px; height: 18px;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 12h4m-4 4h8"/></svg>
+            </div>
+            <div>
+                <strong style="display: block; margin-bottom: 4px; color: #1e3a8a; font-size: 13px;">Penyerahan Data melalui Website</strong>
+                <span style="color: #475569; font-size: 12px; line-height: 1.5;"><?php echo $successTicketIsZeroRate
+                    ? 'Setelah kuesioner diisi dan data tersedia, unduh berkas melalui halaman cek status. Hasil penelitian wajib diunggah setelah data diterima.'
+                    : 'Berkas data dapat diunduh melalui halaman cek status setelah proses permintaan selesai.'; ?></span>
+            </div>
+        </div>
+        <?php if ($contactPersonNumber !== ''): ?>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 15px 18px; margin: 0; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff;">
+                <div style="display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: #dbeafe; color: #1d4ed8;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 19px; height: 19px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.63 2.63a2 2 0 0 1-.45 2.11L8 9.75a16 16 0 0 0 6 6l1.29-1.29a2 2 0 0 1 2.11-.45c.85.3 1.73.51 2.63.63A2 2 0 0 1 22 16.92Z"/></svg>
+                </div>
+                <div>
+                    <strong style="display: block; color: #1e3a8a; font-size: 13px;">Butuh bantuan terkait permintaan data?</strong>
+                    <span style="color: #475569; font-size: 12px;">Hubungi contact person kami: </span>
+                    <a href="https://wa.me/<?php echo htmlspecialchars((string) $contactPersonWhatsapp, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color: #1d4ed8; font-size: 13px; font-weight: 700; text-decoration: none;"><?php echo htmlspecialchars($contactPersonNumber, ENT_QUOTES, 'UTF-8'); ?></a>
+                </div>
+            </div>
+        <?php endif; ?>
         </div>
 
         <!-- Ringkasan Permintaan -->
@@ -577,9 +928,9 @@ include __DIR__ . '/../../includes/header.php';
     <?php
     $activeTab = (isset($_GET['tab']) && $_GET['tab'] === 'cek-tiket') ? 'cek-tiket' : 'form';
     ?>
-    <div class="pd-layout-single">
+    <div class="pd-layout-single" style="gap: 10px;">
         <!-- Tabs Header Buttons -->
-        <div style="display: flex; border-bottom: 2px solid #e2e8f0; margin-bottom: 20px; gap: 5px;">
+        <div style="display: flex; border-bottom: 2px solid #e2e8f0; margin-bottom: 0; gap: 5px;">
             <button type="button" id="tab-btn-form" onclick="switchTab('form')" style="flex: 1; padding: 12px 20px; font-size: 14px; font-weight: 700; border: none; background: none; border-bottom: 3px solid <?php echo $activeTab === 'form' ? '#0056b3' : 'transparent'; ?>; color: <?php echo $activeTab === 'form' ? '#0056b3' : '#64748b'; ?>; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s ease;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
                 Form Permintaan Data
@@ -595,7 +946,7 @@ include __DIR__ . '/../../includes/header.php';
 
             <!-- Tab 1 Content: Form Permintaan Data -->
             <div id="tab-content-form" style="display: <?php echo $activeTab === 'form' ? 'block' : 'none'; ?>;">
-                <form method="post" enctype="multipart/form-data" class="card request-form" action="<?php echo BASE_PATH; ?>/permintaan-data">
+                <form method="post" enctype="multipart/form-data" class="card request-form" action="<?php echo BASE_PATH; ?>/permintaan-data" style="margin-top: 0; gap: 10px;">
                     <input type="hidden" name="action" value="create">
                     <div class="request-block">
                         <h3>Informasi Pemohon</h3>
@@ -609,8 +960,8 @@ include __DIR__ . '/../../includes/header.php';
                                 <input type="text" name="instansi" placeholder="Masukkan nama instansi/perusahaan" required>
                             </label>
                             <label class="form-field">
-                                <span>Jabatan <strong class="required-mark">*</strong></span>
-                                <input type="text" name="jabatan" placeholder="Masukkan jabatan" required>
+                                <span>Status/Jabatan <strong class="required-mark">*</strong></span>
+                                <input type="text" name="jabatan" placeholder="Masukkan jabatan/status" required>
                             </label>
                             <label class="form-field">
                                 <span>No. Handphone <strong class="required-mark">*</strong></span>
@@ -620,6 +971,11 @@ include __DIR__ . '/../../includes/header.php';
                                 <span>Email <strong class="required-mark">*</strong></span>
                                 <input type="text" name="email" placeholder="Masukkan email" required>
                             </label>
+                            <label class="form-field">
+                                <span>Upload Kartu Tanda Penduduk (KTP) <strong class="required-mark">*</strong></span>
+                                <input type="file" name="file_ktp" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
+                                <small style="color: #666; font-weight: normal;">PDF, JPG, PNG, atau WEBP (maks. 20MB)</small>
+                            </label>
                             <label class="form-field full">
                                 <span>Alamat <strong class="required-mark">*</strong></span>
                                 <textarea name="alamat" rows="3" placeholder="Masukkan alamat lengkap pemohon" required></textarea>
@@ -627,7 +983,7 @@ include __DIR__ . '/../../includes/header.php';
                         </div>
                     </div>
 
-                    <div class="request-block" style="margin-top: 25px;">
+                    <div class="request-block" style="margin-top: 10px;">
                         <h3>Detail Permintaan Data</h3>
                         <div class="request-grid">
                             <label class="form-field full">
@@ -643,23 +999,35 @@ include __DIR__ . '/../../includes/header.php';
                                 <input type="text" name="lokasi_wilayah" placeholder="Contoh: Kota Jambi" required>
                             </label>
                             <label class="form-field">
-                                <span>Cara Pengambilan Informasi <strong class="required-mark">*</strong></span>
-                                <select name="cara_pengambilan" required>
-                                    <option value="" selected disabled>Pilih cara pengambilan...</option>
-                                    <option value="mengambil langsung">Mengambil Langsung</option>
-                                    <option value="Pos">Pos</option>
-                                    <option value="Kurir">Kurir</option>
-                                    <option value="Faximile">Faximile</option>
-                                    <option value="Email">Email</option>
-                                </select>
-                            </label>
-                            <label class="form-field">
                                 <span>Upload Surat Permohonan (PDF) <strong class="required-mark">*</strong></span>
                                 <input type="file" name="surat_permohonan" accept="application/pdf" required>
                             </label>
                             <label class="form-field">
-                                <span>Upload Proposal <small style="color: #666; font-weight: normal;">(opsional)</small></span>
-                                <input type="file" name="proposal" accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*">
+                                <span>Upload Proposal <small id="proposal-required-label" style="color: #666; font-weight: normal;">(opsional)</small></span>
+                                <input type="file" id="proposal-upload" name="proposal" accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*">
+                            </label>
+                        </div>
+                    </div>
+
+                    <label style="display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; cursor: pointer;">
+                        <input type="checkbox" id="tarif-nol-rupiah-toggle" name="tarif_nol_rupiah" value="1" style="width: 17px; height: 17px; margin-top: 2px; flex: 0 0 auto;">
+                        <span>
+                            <strong style="display: block; color: #1e293b; font-size: 13px;">Permohonan Tarif Nol Rupiah</strong>
+                            <small style="display: block; margin-top: 3px; color: #64748b; font-size: 12px; line-height: 1.5;">Centang jika pengajuan Anda merupakan permohonan tarif nol rupiah. Permohonan ini hanya berlaku untuk data dengan rentang waktu paling lama 5 tahun. Proposal, Surat Permohonan Tarif Nol Rupiah, dan Surat Pernyataan wajib dilampirkan.</small>
+                        </span>
+                    </label>
+                    <div id="tarif-nol-rupiah-documents" class="request-block" style="display: none; margin-top: 0; border-color: #bfdbfe; background: #f8fbff;">
+                        <h3 style="margin-top: 0;">Dokumen Persyaratan Tarif Nol Rupiah</h3>
+                        <div class="request-grid">
+                            <label class="form-field">
+                                <span>Surat Permohonan Tarif Nol Rupiah (PDF) <strong class="required-mark">*</strong></span>
+                                <input type="file" id="surat-tarif-nol-upload" name="surat_tarif_nol_rupiah" accept="application/pdf,.pdf">
+                                <small style="color: #64748b;">PDF, maksimal 20MB.</small>
+                            </label>
+                            <label class="form-field">
+                                <span>Surat Pernyataan (PDF) <strong class="required-mark">*</strong></span>
+                                <input type="file" id="surat-pernyataan-nol-upload" name="surat_pernyataan_nol_rupiah" accept="application/pdf,.pdf">
+                                <small style="color: #64748b;">PDF, maksimal 20MB.</small>
                             </label>
                         </div>
                     </div>
@@ -675,7 +1043,7 @@ include __DIR__ . '/../../includes/header.php';
             <!-- Tab 2 Content: Cek E-Tiket Permintaan -->
             <div id="tab-content-cek-tiket" style="display: <?php echo $activeTab === 'cek-tiket' ? 'block' : 'none'; ?>;">
                 <!-- Panel Pencarian Tiket -->
-                <div class="card" style="padding: 20px; border-radius: 8px; margin-bottom: 25px;">
+                <div class="card" style="padding: 20px; border-radius: 8px; margin-top: 0; margin-bottom: 10px;">
                     <h4 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 700; color: #002244; display: flex; align-items: center; gap: 8px;">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg> Cek Status Permintaan Data
                     </h4>
@@ -695,7 +1063,7 @@ include __DIR__ . '/../../includes/header.php';
                 </div>
 
                 <!-- Panel Hasil Pelacakan -->
-                <div class="card" style="padding: 20px; border-radius: 8px; min-height: 250px;">
+                <div class="card" style="padding: 20px; border-radius: 8px; margin-top: 0; min-height: 250px;">
                         <?php if ($searchedTicketNo === ""): ?>
                             <!-- Belum Melakukan Pencarian -->
                             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 50px 10px; text-align: center; color: #94a3b8;">
@@ -721,9 +1089,16 @@ include __DIR__ . '/../../includes/header.php';
                             </div>
 
                             <!-- Header E-Ticket Info -->
-                            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; margin-bottom: 25px;">
+                            <?php $ticketIsZeroRate = (int) ($searchedTicket['tarif_nol_rupiah'] ?? 0) === 1; ?>
+                            <div style="background: <?php echo $ticketIsZeroRate ? 'linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 58%, #eff6ff 100%)' : '#f8fafc'; ?>; border: 1px solid <?php echo $ticketIsZeroRate ? '#a7f3d0' : '#e2e8f0'; ?>; border-radius: 8px; padding: 15px; margin-bottom: 16px; box-shadow: <?php echo $ticketIsZeroRate ? '0 5px 16px rgba(16, 185, 129, 0.08)' : 'none'; ?>;">
                                 <div style="font-size: 11px; font-weight: 600; color: #0284c7; letter-spacing: 0.5px; text-transform: uppercase;">E-Ticket</div>
                                 <h3 style="margin: 2px 0 10px 0; font-size: 20px; font-weight: 800; color: #0f172a;"><?php echo htmlspecialchars($searchedTicket['nomor_tiket'], ENT_QUOTES, 'UTF-8'); ?></h3>
+                                <div style="display: inline-flex; align-items: center; padding: 4px 10px; margin-bottom: 12px; border: 1px solid <?php echo $ticketIsZeroRate ? '#86efac' : '#bfdbfe'; ?>; border-radius: 999px; background: <?php echo $ticketIsZeroRate ? '#dcfce7' : '#dbeafe'; ?>; color: <?php echo $ticketIsZeroRate ? '#166534' : '#1e40af'; ?>; font-size: 10px; font-weight: 800; letter-spacing: .35px;">
+                                    <?php echo $ticketIsZeroRate ? 'TARIF NOL RUPIAH' : 'TARIF PNBP'; ?>
+                                </div>
+                                <?php if ($ticketIsZeroRate): ?>
+                                    <p style="margin: -5px 0 12px; color: #166534; font-size: 11px; font-weight: 600;">Permohonan ini diproses tanpa tahap pembayaran PNBP.</p>
+                                <?php endif; ?>
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px;">
                                     <div>
                                         <span style="color: #64748b;">Tanggal Pengajuan:</span>
@@ -738,20 +1113,30 @@ include __DIR__ . '/../../includes/header.php';
 
                             <!-- Timeline Progress Tracker 6 Langkah -->
                             <?php
-                            $allSteps = ["Diterima", "Verifikasi", "Diproses", "Konfirmasi Pembayaran PNBP", "Pengisian Kuesioner", "Terima data & Selesai"];
+                            $isZeroRate = (int) ($searchedTicket['tarif_nol_rupiah'] ?? 0) === 1;
+                            $allSteps = $isZeroRate
+                                ? ["Diterima", "Verifikasi", "Diproses", "Pengisian Kuesioner", "Terima Data & Unggah Hasil", "Selesai"]
+                                : ["Diterima", "Verifikasi", "Diproses", "Konfirmasi Pembayaran PNBP", "Pengisian Kuesioner", "Terima data & Selesai"];
                             $currentStatus = (string) $searchedTicket['status_permintaan'];
                             if ($currentStatus === "Proses") {
                                 $currentStatus = "Diproses";
+                            }
+                            if ($isZeroRate) {
+                                if ($currentStatus === "Terima Data") {
+                                    $currentStatus = "Terima Data & Unggah Hasil";
+                                } elseif ($currentStatus === "Upload Hasil Penelitian & Selesai" || $currentStatus === "Terima Data & Selesai") {
+                                    $currentStatus = "Selesai";
+                                }
                             }
                             $currentIndex = array_search($currentStatus, $allSteps, true);
                             if ($currentIndex === false) {
                                 $currentIndex = 0; // fallback
                             }
                             ?>
-                            <div style="margin-bottom: 35px; border: 1px solid #e2e8f0; padding: 25px 20px; border-radius: 10px; background-color: #f8fafc; overflow-x: auto;">
+                            <div style="margin-bottom: 20px; border: 1px solid #e2e8f0; padding: 20px 20px; border-radius: 10px; background-color: #f8fafc; overflow-x: auto;">
                                 <h4 style="margin: 0 0 25px 0; font-size: 13px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.5px;">Status Permintaan</h4>
                                 
-                                <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative; padding: 0 10px; min-width: 650px;">
+                                <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative; padding: 0 10px; min-width: <?php echo $isZeroRate ? '680px' : '650px'; ?>;">
                                     <!-- Horizontal line behind steps -->
                                     <div style="position: absolute; top: 12px; left: 5%; right: 5%; height: 3px; background-color: #cbd5e1; z-index: 1;"></div>
                                     <!-- Active progress indicator line -->
@@ -790,7 +1175,7 @@ include __DIR__ . '/../../includes/header.php';
                             <!-- FORM UPLOADS & ACTIONS PENDING ACTIVE STATUS -->
                             <?php if ($currentStatus === "Konfirmasi Pembayaran PNBP"): ?>
                                 <!-- Konfirmasi Pembayaran PNBP (Form upload bukti bayar) -->
-                                <div style="background-color: #fefbeb; border: 1px solid #fef08a; border-radius: 8px; padding: 20px; margin-bottom: 25px;">
+                                <div style="background-color: #fefbeb; border: 1px solid #fef08a; border-radius: 8px; padding: 20px; margin-bottom: 16px;">
                                     <h4 style="margin: 0 0 10px 0; color: #854d0e; font-size: 14px; font-weight: 700;">Upload Bukti Pembayaran PNBP</h4>
                                     
                                     <?php if (isset($searchedTicket['file_instruksi']) && $searchedTicket['file_instruksi'] !== null && $searchedTicket['file_instruksi'] !== ""): ?>
@@ -821,28 +1206,20 @@ include __DIR__ . '/../../includes/header.php';
                                 </div>
                             <?php elseif ($currentStatus === "Pengisian Kuesioner"): ?>
                                 <!-- Pengisian Kuesioner (Menampilkan box survei kepuasan kustom & Form upload bukti kuesioner) -->
-                                <div style="background-color: #eff6ff; border: 1px solid #dbeafe; border-radius: 8px; padding: 20px; margin-bottom: 25px;">
+                                <div style="background-color: #eff6ff; border: 1px solid #dbeafe; border-radius: 8px; padding: 20px; margin-bottom: 16px;">
                                     <h4 style="margin: 0 0 15px 0; color: #1e40af; font-size: 14px; font-weight: 700;">Isi Survei Kepuasan Masyarakat</h4>
                                     <p style="font-size: 12px; color: #1e40af; margin: 0 0 15px 0; line-height: 1.4;">Sebelum mengambil data Anda, silakan mengisi Survei Kepuasan Masyarakat di bawah ini terlebih dahulu dan unggah bukti pengisiannya.</p>
                                     
-                                    <!-- Survei Box (Gambar 4 Style) -->
-                                    <div style="border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 15px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-                                        <div style="flex: 1;">
-                                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                                                <img src="<?php echo BASE_PATH; ?>/assets/Logo_BMKG_(2010).png" alt="Logo BMKG" style="height: 20px; object-fit: contain;">
-                                                <span style="font-size: 10px; font-weight: bold; color: #64748b;">BADAN METEOROLOGI, KLIMATOLOGI DAN GEOFISIKA</span>
-                                            </div>
-                                            <h3 style="margin: 0 0 5px 0; font-size: 16px; font-weight: 800; color: #0f172a;">Survei Kepuasan Masyarakat</h3>
-                                            <p style="margin: 0 0 12px 0; font-size: 11px; color: #64748b;">Silakan isi survei untuk membantu kami meningkatkan kualitas layanan.</p>
-                                            <?php if ($ikmLink !== ""): ?>
-                                                <a href="<?php echo htmlspecialchars($ikmLink, ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #3b82f6; color: white; padding: 6px 16px; border-radius: 9999px; text-decoration: none; font-size: 11px; font-weight: bold; box-shadow: 0 2px 4px rgba(59,130,246,0.3);">Mulai Survei</a>
-                                            <?php else: ?>
-                                                <span style="display: inline-block; background-color: #cbd5e1; color: #64748b; padding: 6px 16px; border-radius: 9999px; font-size: 11px; font-weight: bold; cursor: not-allowed;">Mulai Survei</span>
-                                            <?php endif; ?>
-                                        </div>
-                                        <div style="color: #3b82f6; flex-shrink:0;">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:36px;height:36px;"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                                        </div>
+                                    <div class="ikm-request-survey-list">
+                                        <?php foreach ($ikmLinks as $link): ?>
+                                            <article class="ikm-request-survey">
+                                                <h3><?php echo htmlspecialchars((string) $link["judul"], ENT_QUOTES, "UTF-8"); ?></h3>
+                                                <a href="<?php echo htmlspecialchars((string) $link["link_url"], ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer">Mulai Survei</a>
+                                            </article>
+                                        <?php endforeach; ?>
+                                        <?php if (!$ikmLinks): ?>
+                                            <p class="ikm-request-empty">Belum ada survei yang tersedia.</p>
+                                        <?php endif; ?>
                                     </div>
  
                                     <!-- Upload Bukti Pengisian -->
@@ -867,9 +1244,80 @@ include __DIR__ . '/../../includes/header.php';
                                         </form>
                                     </div>
                                 </div>
+                            <?php elseif ($currentStatus === "Terima Data & Unggah Hasil" && $isZeroRate): ?>
+                                <?php
+                                $researchDeadline = trim((string) ($searchedTicket["tenggat_hasil_penelitian"] ?? ""));
+                                $researchDeadlineLabel = $researchDeadline !== "" ? formatTanggalIndoPublic($researchDeadline) : "Belum ditentukan";
+                                $researchDeadlinePassed = $researchDeadline !== "" && $researchDeadline < date("Y-m-d");
+                                ?>
+                                <div style="background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%); border: 1px solid #bfdbfe; border-radius: 10px; padding: 20px; margin-bottom: 16px;">
+                                    <h4 style="margin: 0 0 8px; color: #1e3a8a; font-size: 15px; font-weight: 800;">Terima Data &amp; Unggah Hasil</h4>
+                                    <p style="margin: 0 0 14px; color: #334155; font-size: 12px; line-height: 1.55;">Terima kasih telah mengisi kuesioner. Silakan unduh berkas data, lalu unggah softfile hasil pemanfaatan data (misalnya skripsi, tesis, atau disertasi) dalam format PDF sebelum tenggat berikut.</p>
+                                    <div style="padding: 11px 13px; margin-bottom: 14px; border: 1px solid <?php echo $researchDeadlinePassed ? '#fdba74' : '#bfdbfe'; ?>; border-radius: 7px; background: <?php echo $researchDeadlinePassed ? '#fff7ed' : '#fff'; ?>; color: <?php echo $researchDeadlinePassed ? '#9a3412' : '#1e40af'; ?>; font-size: 12px; line-height: 1.5;">
+                                        <strong>Tenggat unggah hasil penelitian: <?php echo htmlspecialchars($researchDeadlineLabel, ENT_QUOTES, 'UTF-8'); ?></strong>
+                                        <?php if ($researchDeadlinePassed): ?>
+                                            <span style="display: block; margin-top: 3px;">Tenggat telah terlewati. Unggahan tetap dapat dilakukan; harap segera mengunggah hasil penelitian.</span>
+                                        <?php else: ?>
+                                            <span style="display: block; margin-top: 3px;">Mohon unggah hasil penelitian sebelum tanggal tersebut.</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if (!empty($searchedTicket["file_data"])): ?>
+                                        <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket["file_data"], '/'), ENT_QUOTES, 'UTF-8'); ?>" download style="display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; margin-bottom: 18px; border-radius: 6px; background: #2563eb; color: #fff; text-decoration: none; font-size: 12px; font-weight: 700;">
+                                            Unduh Berkas Data
+                                        </a>
+                                    <?php endif; ?>
+                                    <form method="post" enctype="multipart/form-data" action="<?php echo BASE_PATH; ?>/permintaan-data" style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #bfdbfe; padding-top: 15px;">
+                                        <input type="hidden" name="action" value="upload_hasil_penelitian">
+                                        <input type="hidden" name="nomor_tiket" value="<?php echo htmlspecialchars($searchedTicket['nomor_tiket'], ENT_QUOTES, 'UTF-8'); ?>">
+                                        <label for="file-hasil-penelitian" style="font-size: 12px; font-weight: 700; color: #1e3a8a;">Unggah Hasil Penelitian (PDF, maks. 20MB) <strong style="color: #dc2626;">*</strong></label>
+                                        <input id="file-hasil-penelitian" type="file" name="file_hasil_penelitian" accept="application/pdf,.pdf" required style="font-size: 12px; padding: 7px; border: 1px solid #cbd5e1; background: #fff; border-radius: 5px;">
+                                        <button type="submit" class="btn btn-primary" style="padding: 8px 16px; font-size: 12px; align-self: flex-start;">Unggah Hasil Penelitian &amp; Selesaikan Permintaan</button>
+                                        <?php echo csrf_field(); ?>
+                                    </form>
+                                </div>
+                            <?php elseif ($currentStatus === "Selesai" && $isZeroRate): ?>
+                                <?php
+                                $researchDeadline = trim((string) ($searchedTicket["tenggat_hasil_penelitian"] ?? ""));
+                                $researchDeadlineLabel = $researchDeadline !== "" ? formatTanggalIndoPublic($researchDeadline) : "Belum ditentukan";
+                                ?>
+                                <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; margin-bottom: 16px;">
+                                    <h4 style="margin: 0 0 8px; color: #166534; font-size: 15px; font-weight: 800;">Permintaan Tarif Nol Rupiah Selesai</h4>
+                                    <p style="margin: 0 0 12px; color: #15803d; font-size: 12px; line-height: 1.5;">Hasil penelitian Anda telah diunggah dan seluruh tahapan permintaan data telah selesai.</p>
+                                    <div style="padding: 10px 12px; margin-bottom: 12px; border: 1px solid #bbf7d0; border-radius: 6px; background: #fff; color: #166534; font-size: 12px;">
+                                        Anda telah mengunggah hasil penelitian pada: <strong><?php echo htmlspecialchars(formatTanggalUnggahHasilPenelitian((string) $searchedTicket["file_hasil_penelitian"]), ENT_QUOTES, 'UTF-8'); ?></strong>
+                                    </div>
+                                    <?php if (!empty($searchedTicket["file_hasil_penelitian"])): ?>
+                                        <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket["file_hasil_penelitian"], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" aria-label="Buka PDF hasil penelitian yang diunggah" style="display: inline-flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 700; text-decoration: none; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);">
+                                            <span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 36px; border-radius: 5px; background: #fee2e2; color: #b91c1c; font-size: 10px; font-weight: 800; letter-spacing: .3px;">PDF</span>
+                                            <span style="display: flex; flex-direction: column; gap: 2px; text-align: left;">
+                                                <span>Lihat hasil penelitian yang diunggah</span>
+                                                <span style="font-size: 10px; font-weight: 500; color: #64748b;">Klik untuk membuka dokumen PDF</span>
+                                            </span>
+                                            <span aria-hidden="true" style="margin-left: 4px; font-size: 16px;">↗</span>
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
                             <?php elseif ($currentStatus === "Terima data & Selesai"): ?>
+                                <?php if ((string) ($searchedTicket['cara_pengambilan'] ?? '') === "Mengambil Langsung"): ?>
+                                    <div style="background: linear-gradient(135deg, #ecfdf5 0%, #eff6ff 100%); border: 1px solid #a7f3d0; border-radius: 12px; padding: 22px; margin-bottom: 16px; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);">
+                                        <div style="display: flex; align-items: flex-start; gap: 14px; margin-bottom: 18px;">
+                                            <div style="display: flex; align-items: center; justify-content: center; flex: 0 0 42px; height: 42px; border-radius: 12px; background: #d1fae5; color: #047857;">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width: 22px; height: 22px;"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                                            </div>
+                                            <div>
+                                                <span style="display: inline-block; padding: 4px 9px; margin-bottom: 7px; border-radius: 999px; background: #d1fae5; color: #047857; font-size: 10px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;">Proses Selesai</span>
+                                                <h4 style="margin: 0; color: #14532d; font-size: 17px; font-weight: 800;">Data Siap Diambil</h4>
+                                            </div>
+                                        </div>
+                                        <p style="font-size: 13px; color: #334155; margin: 0 0 16px; line-height: 1.65;">Terima kasih telah mengisi kuesioner. Silakan datang ke <strong>Kantor Administrasi Stasiun Meteorologi Kelas I Sultan Thaha Jambi</strong> untuk mengambil data permintaan Anda. Mohon tunjukkan e-ticket anda kepada petugas.</p>
+                                        <a href="https://maps.app.goo.gl/kLNwQ1Hk8PNTFHpZA" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: 7px; background: #047857; color: #fff; text-decoration: none; font-size: 12px; font-weight: 700; box-shadow: 0 3px 8px rgba(4, 120, 87, .2);">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><path d="M12 21s-7-5.2-7-11a7 7 0 1 1 14 0c0 5.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                                            Lihat Alamat Kantor di Google Maps
+                                        </a>
+                                    </div>
+                                <?php else: ?>
                                 <!-- Terima data & Selesai (Menampilkan link download berkas data) -->
-                                <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; margin-bottom: 25px; display: flex; flex-direction: column; gap: 12px;">
+                                <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px;">
                                     <h4 style="margin: 0; color: #166534; font-size: 14px; font-weight: 700;">Permintaan Data Selesai</h4>
                                     <p style="font-size: 12px; color: #15803d; margin: 0; line-height: 1.4;">Terima kasih telah mengisi kuesioner. Seluruh proses permintaan data Anda telah selesai. Silakan unduh berkas data Anda melalui tombol di bawah ini:</p>
                                     
@@ -882,6 +1330,7 @@ include __DIR__ . '/../../includes/header.php';
                                         <span style="color: #666; font-size: 12px; font-style: italic;">Berkas data belum diunggah oleh petugas.</span>
                                     <?php endif; ?>
                                 </div>
+                                <?php endif; ?>
                             <?php endif; ?>
 
                             <!-- Detail Permintaan -->
@@ -905,8 +1354,32 @@ include __DIR__ . '/../../includes/header.php';
                 </div>
             </div>
 
+        <div style="display: flex; flex-direction: column; gap: 12px; margin: 2px 0;">
+        <div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; margin: 0; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff;">
+            <div style="display: flex; flex: 0 0 34px; height: 34px; align-items: center; justify-content: center; border-radius: 8px; background: #dbeafe; color: #1d4ed8;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width: 18px; height: 18px;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 12h4m-4 4h8"/></svg>
+            </div>
+            <div>
+                <strong style="display: block; margin-bottom: 4px; color: #1e3a8a; font-size: 13px;">Penyerahan Data melalui Website</strong>
+                <span style="color: #475569; font-size: 12px; line-height: 1.5;">Berkas data dapat diunduh melalui halaman cek status setelah proses permintaan selesai.</span>
+            </div>
+        </div>
+        <?php if ($contactPersonNumber !== ''): ?>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: 0; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff;">
+                <div style="display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: #dbeafe; color: #1d4ed8;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 19px; height: 19px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.63 2.63a2 2 0 0 1-.45 2.11L8 9.75a16 16 0 0 0 6 6l1.29-1.29a2 2 0 0 1 2.11-.45c.85.3 1.73.51 2.63.63A2 2 0 0 1 22 16.92Z"/></svg>
+                </div>
+                <div>
+                    <strong style="display: block; color: #1e3a8a; font-size: 13px;">Butuh bantuan terkait permintaan data?</strong>
+                    <span style="color: #475569; font-size: 12px;">Hubungi contact person kami: </span>
+                    <a href="https://wa.me/<?php echo htmlspecialchars((string) $contactPersonWhatsapp, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color: #1d4ed8; font-size: 13px; font-weight: 700; text-decoration: none;"><?php echo htmlspecialchars($contactPersonNumber, ENT_QUOTES, 'UTF-8'); ?></a>
+                </div>
+            </div>
+        <?php endif; ?>
+        </div>
+
         <!-- DOKUMEN & UNDUHAN — di bawah form/tab content -->
-        <aside class="card" style="padding: 22px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; margin-top: 8px;">
+        <aside class="card" style="padding: 22px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; margin-top: 0;">
             <div style="display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #f1f5f9; padding-bottom: 15px; margin-bottom: 18px;">
                 <div style="width: 36px; height: 36px; border-radius: 8px; background-color: #0056b3; display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
@@ -1018,6 +1491,25 @@ function switchTab(tabName) {
 }
 
 document.addEventListener("DOMContentLoaded", function() {
+    const zeroRateToggle = document.getElementById("tarif-nol-rupiah-toggle");
+    const zeroRateDocuments = document.getElementById("tarif-nol-rupiah-documents");
+    const proposalUpload = document.getElementById("proposal-upload");
+    const proposalRequiredLabel = document.getElementById("proposal-required-label");
+    const zeroRateLetter = document.getElementById("surat-tarif-nol-upload");
+    const zeroRateStatement = document.getElementById("surat-pernyataan-nol-upload");
+    const updateZeroRateFields = function() {
+        const isZeroRate = Boolean(zeroRateToggle && zeroRateToggle.checked);
+        if (zeroRateDocuments) zeroRateDocuments.style.display = isZeroRate ? "block" : "none";
+        if (proposalUpload) proposalUpload.required = isZeroRate;
+        if (proposalRequiredLabel) proposalRequiredLabel.textContent = isZeroRate ? "(wajib untuk tarif nol rupiah)" : "(opsional)";
+        if (zeroRateLetter) zeroRateLetter.required = isZeroRate;
+        if (zeroRateStatement) zeroRateStatement.required = isZeroRate;
+    };
+    if (zeroRateToggle) {
+        zeroRateToggle.addEventListener("change", updateZeroRateFields);
+        updateZeroRateFields();
+    }
+
     // Image Popups
     const triggers = document.querySelectorAll(".image-popup-trigger");
     triggers.forEach(t => {

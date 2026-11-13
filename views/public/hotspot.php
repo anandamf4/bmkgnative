@@ -154,19 +154,107 @@ function formatTanggalIndo(?string $dateStr): string
 
 ensureHotspotTables($koneksi);
 
-$items = [];
-$resItems = $koneksi->query("SELECT * FROM hotspot_dataset WHERE status = 'publish' ORDER BY id DESC LIMIT 1");
-if ($resItems instanceof mysqli_result) {
-    while ($row = $resItems->fetch_assoc()) {
-        $items[] = $row;
+$isValidDate = static function (string $date): bool {
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        return false;
     }
-    $resItems->free();
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    return $parsed instanceof DateTimeImmutable && $parsed->format('Y-m-d') === $date;
+};
+
+$latestAvailableDate = date('Y-m-d');
+$latestJam = 'pagi';
+$latestDateResult = $koneksi->query(
+    "SELECT tanggal, jam
+     FROM hotspot_dataset
+     WHERE status IN ('publish', 'arsip') AND tanggal IS NOT NULL
+     ORDER BY (status = 'publish') DESC, updated_at DESC, id DESC
+     LIMIT 1"
+);
+if ($latestDateResult instanceof mysqli_result) {
+    $latestDateRow = $latestDateResult->fetch_assoc();
+    $latestDateValue = (string) ($latestDateRow['tanggal'] ?? '');
+    if ($isValidDate($latestDateValue)) {
+        $latestJam = (string) ($latestDateRow['jam'] ?? 'pagi');
+        if (!in_array($latestJam, ['pagi', 'sore'], true)) {
+            $latestJam = 'pagi';
+        }
+        if ($latestJam === 'pagi') {
+            $latestDateValue = (new DateTimeImmutable($latestDateValue))->modify('-1 day')->format('Y-m-d');
+        }
+        $latestAvailableDate = $latestDateValue;
+    }
+    $latestDateResult->free();
 }
 
-$activeDataset = count($items) > 0 ? $items[0] : null;
-$activeDatasetId = is_array($activeDataset) ? (int) ($activeDataset["id"] ?? 0) : 0;
-$activeJudul = is_array($activeDataset) ? (string) ($activeDataset["judul"] ?? "") : "";
-$mapPoints = $activeDatasetId > 0 ? pointsToMapJson(fetchHotspotPoints($koneksi, $activeDatasetId)) : [];
+$startInput = $_GET['tanggal_mulai'] ?? $latestAvailableDate;
+$endInput = $_GET['tanggal_selesai'] ?? $latestAvailableDate;
+$jamInput = $_GET['jam'] ?? $latestJam;
+$jam = is_string($jamInput) && in_array($jamInput, ['pagi', 'sore'], true) ? $jamInput : $latestJam;
+$startDate = is_string($startInput) ? trim($startInput) : '';
+$endDate = is_string($endInput) ? trim($endInput) : '';
+$formStartDate = $isValidDate($startDate) ? $startDate : $latestAvailableDate;
+$formEndDate = $isValidDate($endDate) ? $endDate : $latestAvailableDate;
+$filterError = '';
+$mapPoints = [];
+$selectedDatasetIds = [];
+
+if (!$isValidDate($startDate) || !$isValidDate($endDate)) {
+    $filterError = 'Silakan pilih tanggal yang valid.';
+} elseif ($startDate > $endDate) {
+    $filterError = 'Tanggal awal tidak boleh melewati tanggal akhir.';
+} else {
+    $queryStartDate = $jam === 'pagi'
+        ? (new DateTimeImmutable($startDate))->modify('+1 day')->format('Y-m-d')
+        : $startDate;
+    $queryEndDate = $jam === 'pagi'
+        ? (new DateTimeImmutable($endDate))->modify('+1 day')->format('Y-m-d')
+        : $endDate;
+    $stmtPoints = $koneksi->prepare(
+        "SELECT d.id AS dataset_id, d.tanggal AS tanggal_dataset, d.jam AS jam_dataset,
+                p.bujur, p.lintang, p.tingkat_kepercayaan, p.kabupaten_kota,
+                p.kecamatan, p.keterangan
+         FROM hotspot_dataset d
+         INNER JOIN hotspot_point p ON p.dataset_id = d.id
+         WHERE d.status IN ('publish', 'arsip')
+           AND d.tanggal BETWEEN ? AND ?
+           AND d.jam = ?
+         ORDER BY d.tanggal ASC, d.jam ASC, d.id ASC, p.point_no ASC, p.id ASC"
+    );
+    if ($stmtPoints) {
+        $stmtPoints->bind_param('sss', $queryStartDate, $queryEndDate, $jam);
+        $stmtPoints->execute();
+        $pointsResult = $stmtPoints->get_result();
+        if ($pointsResult instanceof mysqli_result) {
+            while ($point = $pointsResult->fetch_assoc()) {
+                $datasetId = (int) ($point['dataset_id'] ?? 0);
+                $selectedDatasetIds[$datasetId] = true;
+                $tingkat = normalizeTingkatKepercayaan((string) ($point['tingkat_kepercayaan'] ?? 'SEDANG'));
+                $jamDataset = (string) ($point['jam_dataset'] ?? '');
+                $tanggalDataset = (string) ($point['tanggal_dataset'] ?? '');
+                if ($jamDataset === 'pagi' && $isValidDate($tanggalDataset)) {
+                    $tanggalDataset = (new DateTimeImmutable($tanggalDataset))->modify('-1 day')->format('Y-m-d');
+                }
+                $mapPoints[] = [
+                    'bujur' => (float) ($point['bujur'] ?? 0),
+                    'lintang' => (float) ($point['lintang'] ?? 0),
+                    'tingkat' => $tingkat,
+                    'color' => tingkatKepercayaanColor($tingkat),
+                    'kabupaten' => (string) ($point['kabupaten_kota'] ?? ''),
+                    'kecamatan' => (string) ($point['kecamatan'] ?? ''),
+                    'keterangan' => (string) ($point['keterangan'] ?? ''),
+                    'tanggal' => formatTanggalIndo($tanggalDataset),
+                    'waktu' => $jamDataset === 'pagi' ? '00:00 - 23:59 WIB' : '00:00 - 16:00 WIB',
+                ];
+            }
+            $pointsResult->free();
+        }
+        $stmtPoints->close();
+    }
+}
+
+$hasMapData = count($mapPoints) > 0;
+$selectedDatasetCount = count($selectedDatasetIds);
 
 include __DIR__ . '/../../includes/header.php';
 ?>
@@ -191,6 +279,30 @@ include __DIR__ . '/../../includes/header.php';
     </div>
 
     <div class="container">
+        <form class="hsp-date-filter" method="get" action="<?php echo BASE_PATH; ?>/hotspot">
+            <div class="hsp-date-filter-head">
+                <h3>Pilih Periode Tanggal</h3>
+            </div>
+            <div class="hsp-date-filter-fields">
+                <label>
+                    <span>Dari Tanggal:</span>
+                    <input type="date" name="tanggal_mulai" value="<?php echo htmlspecialchars($formStartDate, ENT_QUOTES, 'UTF-8'); ?>" max="<?php echo htmlspecialchars($formEndDate, ENT_QUOTES, 'UTF-8'); ?>" required>
+                </label>
+                <label>
+                    <span>Sampai Tanggal:</span>
+                    <input type="date" name="tanggal_selesai" value="<?php echo htmlspecialchars($formEndDate, ENT_QUOTES, 'UTF-8'); ?>" min="<?php echo htmlspecialchars($formStartDate, ENT_QUOTES, 'UTF-8'); ?>" required>
+                </label>
+                <label>
+                    <span>Rentang Waktu Data:</span>
+                    <select name="jam">
+                        <option value="sore" <?php echo $jam === 'sore' ? 'selected' : ''; ?>>00:00 - 16:00 WIB</option>
+                        <option value="pagi" <?php echo $jam === 'pagi' ? 'selected' : ''; ?>>00:00 - 23:59 WIB</option>
+                    </select>
+                </label>
+                <button type="submit">Filter Data</button>
+            </div>
+        </form>
+
         <div class="hsp-grid">
             <!-- Left Column: Map -->
             <div class="hsp-card" style="display: flex; flex-direction: column; padding: 24px;">
@@ -204,56 +316,30 @@ include __DIR__ . '/../../includes/header.php';
                     <h3 style="margin: 0; text-align: center; color: #1f3f67; font-size: 1.4rem; font-weight: 800; letter-spacing: -0.01em; text-transform: none;">Peta Sebaran Titik Hotspot</h3>
                 </div>
 
-                <!-- Info Card: Tanggal & Waktu (WIB) (seperti di gambar 3) -->
-                <?php if ($activeDataset): ?>
-                    <?php
-                    $activeTanggal = (string) ($activeDataset["tanggal"] ?? "");
-                    $activeJam = (string) ($activeDataset["jam"] ?? "pagi");
-                    $waktuLabel = ($activeJam === 'pagi') ? '00:00 - 23:00' : '00:00 - 16:00';
-                    ?>
-                    <div class="hsp-info-grid" style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background-color: #f0f7ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 14px 20px; margin-bottom: 24px;">
-                        <!-- Left Block: Tanggal -->
-                        <div style="display: flex; align-items: center; gap: 14px; justify-content: center;">
-                            <div style="background-color: #dbeafe; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <svg viewBox="0 0 24 24" fill="#2563eb" style="width: 24px; height: 24px;">
-                                    <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2zm-8 4h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2z"/>
-                                </svg>
-                            </div>
-                            <div style="display: flex; flex-direction: column; text-align: left;">
-                                <span style="font-size: 0.78rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Tanggal</span>
-                                <span style="font-size: 1rem; color: #1e293b; font-weight: 800; white-space: nowrap;"><?php echo formatTanggalIndo($activeTanggal); ?></span>
-                            </div>
-                        </div>
-
-                        <!-- Divider Line -->
-                        <div style="width: 1px; height: 40px; background-color: #bfdbfe;"></div>
-
-                        <!-- Right Block: Waktu -->
-                        <div style="display: flex; align-items: center; gap: 14px; justify-content: center;">
-                            <div style="background-color: #dbeafe; width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <svg viewBox="0 0 24 24" fill="#2563eb" style="width: 24px; height: 24px;">
-                                    <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/>
-                                </svg>
-                            </div>
-                            <div style="display: flex; flex-direction: column; text-align: left;">
-                                <span style="font-size: 0.78rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Waktu (WIB)</span>
-                                <span style="font-size: 1rem; color: #1e293b; font-weight: 800; white-space: nowrap;"><?php echo $waktuLabel; ?></span>
-                            </div>
-                        </div>
+                <?php if ($hasMapData): ?>
+                    <div class="hsp-result-summary">
+                        <strong><?php echo number_format(count($mapPoints), 0, ',', '.'); ?> titik hotspot</strong>
+                        dari <?php echo number_format($selectedDatasetCount, 0, ',', '.'); ?> dataset
+                        <span>
+                            <?php echo htmlspecialchars(formatTanggalIndo($startDate), ENT_QUOTES, 'UTF-8'); ?> – <?php echo htmlspecialchars(formatTanggalIndo($endDate), ENT_QUOTES, 'UTF-8'); ?>
+                            · <?php echo $jam === 'pagi' ? '00:00 - 23:59 WIB' : '00:00 - 16:00 WIB'; ?>
+                        </span>
+                    </div>
+                    <div id="hotspot-map" class="hsp-map" aria-label="Peta Hotspot" style="flex-grow: 1; min-height: 450px; height: 100%;"></div>
+                    <div class="hsp-legend">
+                        <span class="hsp-legend-item"><span class="hsp-dot" style="background:#22c55e"></span> Rendah</span>
+                        <span class="hsp-legend-item"><span class="hsp-dot" style="background:#eab308"></span> Sedang</span>
+                        <span class="hsp-legend-item"><span class="hsp-dot" style="background:#ef4444"></span> Tinggi</span>
                     </div>
                 <?php else: ?>
-                    <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 14px 20px; margin-bottom: 24px; text-align: center; color: #dc2626; font-weight: 600;">
-                        Belum ada data hotspot yang dipublikasikan.
+                    <div class="hsp-empty-state" role="status">
+                        <?php if ($filterError !== ''): ?>
+                            <?php echo htmlspecialchars($filterError, ENT_QUOTES, 'UTF-8'); ?>
+                        <?php else: ?>
+                            Data tidak tersedia pada rentang tanggal yang dipilih.
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
-
-                <div id="hotspot-map" class="hsp-map" aria-label="Peta Hotspot" style="flex-grow: 1; min-height: 450px; height: 100%;"></div>
-
-                <div class="hsp-legend">
-                    <span class="hsp-legend-item"><span class="hsp-dot" style="background:#22c55e"></span> Rendah</span>
-                    <span class="hsp-legend-item"><span class="hsp-dot" style="background:#eab308"></span> Sedang</span>
-                    <span class="hsp-legend-item"><span class="hsp-dot" style="background:#ef4444"></span> Tinggi</span>
-                </div>
             </div>
 
             <!-- Bottom Panel: FFMC Image -->
@@ -269,7 +355,7 @@ include __DIR__ . '/../../includes/header.php';
                 <p class="hsp-active-label" style="text-align: center; margin-top: -10px; margin-bottom: 4px;">Berlaku untuk: <strong><?php echo getIndonesianDate(); ?></strong></p>
 
                 <div class="hsp-image-container">
-                    <img src="https://web-meteo.bmkg.go.id//media/data/bmkg/fdrs/06_jambi_ffmc_00.png" alt="Fine Fuel Moisture Code (FFMC)">
+                    <img src="https://dataweb.bmkg.go.id/cuaca/spartan/06_jambi_ffmc_00.png" alt="Fine Fuel Moisture Code (FFMC)">
                 </div>
             </div>
         </div>

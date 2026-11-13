@@ -35,6 +35,9 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($pageTitle, ENT_QUOTES, "UTF-8"); ?></title>
     <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/style.css?v=<?php echo (int) @filemtime(__DIR__ . '/../public/assets/css/style.css'); ?>">
+    <?php if (isset($_SESSION['user_id'])): ?>
+    <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/dashboard-filter-actions.css?v=<?php echo (int) @filemtime(__DIR__ . '/../public/assets/css/dashboard-filter-actions.css'); ?>">
+    <?php endif; ?>
 </head>
 <body>
     <div class="top-timebar">
@@ -67,7 +70,7 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                         $showDashboardTU = ($loggedRole === 'admin' || $loggedRole === 'tu');
                         $showDashboardForecaster = ($loggedRole === 'admin' || $loggedRole === 'forecaster');
                         $showDashboardPublikasi = ($loggedRole === 'admin' || $loggedRole === 'publikasi');
-                        $showDashboardKegiatanTerkini = ($loggedRole === 'admin' || $loggedRole === 'tu');
+                        $showDashboardKegiatanTerkini = ($loggedRole === 'admin' || $loggedRole === 'publikasi');
                         ?>
                         <!-- Menu Pertama: Home Dashboard -->
                         <li>
@@ -79,9 +82,9 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                                 <a href="#" aria-expanded="false"><span>Profil</span><span class="caret">&#9662;</span></a>
                                 <ul class="dropdown-menu">
                                     <li><a href="<?php echo BASE_PATH; ?>/dashboard/daftar-pegawai">Daftar Pegawai</a></li>
-                                    <li><a href="<?php echo BASE_PATH; ?>/dashboard/internship">Internship</a></li>
                                     <li><a href="<?php echo BASE_PATH; ?>/dashboard/struktur-organisasi">Struktur Organisasi</a></li>
                                     <li><a href="<?php echo BASE_PATH; ?>/dashboard/tentang-kami">Tentang Kami</a></li>
+                                    <li><a href="<?php echo BASE_PATH; ?>/dashboard/internship">Internship</a></li>
                                 </ul>
                             </li>
                         <?php endif; ?>
@@ -91,22 +94,21 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                                 <a href="#" aria-expanded="false"><span>Produk & Layanan</span><span class="caret">&#9662;</span></a>
                                 <ul class="dropdown-menu dropdown-menu-right">
                                     <li class="dropdown-submenu">
-                                        <a href="#" class="submenu-toggle"><span>Prakiraan</span><span class="submenu-caret">&#9656;</span></a>
+                                        <a href="#" class="submenu-toggle"><span>Publik</span><span class="submenu-caret">&#9656;</span></a>
                                         <ul class="submenu-menu">
-                                            
                                             <li><a href="<?php echo BASE_PATH; ?>/dashboard/potensi-hujan-harian">Potensi Hujan Harian</a></li>
                                             <li><a href="<?php echo BASE_PATH; ?>/dashboard/peringatan-dini-cuaca-3-hari">Peringatan Dini Cuaca 3 Hari</a></li>
-                                            <li><a href="<?php echo BASE_PATH; ?>/dashboard/prakicu-perairan">Prakicu Perairan</a></li>
-                                            <li><a href="<?php echo BASE_PATH; ?>/dashboard/prakicu-pelabuhan">Prakicu Pelabuhan</a></li>
                                             <li><a href="<?php echo BASE_PATH; ?>/dashboard/prakicu-mingguan">Prakicu Mingguan</a></li>
+                                            <li><a href="<?php echo BASE_PATH; ?>/dashboard/ikhtisar-cuaca">Ikhtisar Cuaca</a></li>
+                                            <li><a href="<?php echo BASE_PATH; ?>/dashboard/hotspot">Hotspot</a></li>
                                             <!-- <li><a href="/dashboard/prakiraan-iklim">Prakiraan Iklim</a></li> -->
                                         </ul>
                                     </li>
                                     <li class="dropdown-submenu">
-                                        <a href="#" class="submenu-toggle"><span>Pengamatan</span><span class="submenu-caret">&#9656;</span></a>
+                                        <a href="#" class="submenu-toggle"><span>Maritim</span><span class="submenu-caret">&#9656;</span></a>
                                         <ul class="submenu-menu">
-                                            <li><a href="<?php echo BASE_PATH; ?>/dashboard/ikhtisar-cuaca">Ikhtisar Cuaca</a></li>
-                                            <li><a href="<?php echo BASE_PATH; ?>/dashboard/hotspot">Hotspot</a></li>
+                                            <li><a href="<?php echo BASE_PATH; ?>/dashboard/prakicu-perairan">Prakicu Perairan</a></li>
+                                            <li><a href="<?php echo BASE_PATH; ?>/dashboard/prakicu-pelabuhan">Prakicu Pelabuhan</a></li>
                                         </ul>
                                     </li>
                                 </ul>
@@ -188,9 +190,9 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                             <a href="#" aria-expanded="false"><span>Profil</span><span class="caret">&#9662;</span></a>
                             <ul class="dropdown-menu">
                                 <li><a href="<?php echo BASE_PATH; ?>/daftar-pegawai">Daftar Pegawai</a></li>
-                                <li><a href="<?php echo BASE_PATH; ?>/internship">Internship</a></li>
                                 <li><a href="<?php echo BASE_PATH; ?>/struktur-organisasi">Struktur Organisasi</a></li>
                                 <li><a href="<?php echo BASE_PATH; ?>/tentang-kami">Tentang Kami</a></li>
+                                <li><a href="<?php echo BASE_PATH; ?>/internship">Internship</a></li>
                             </ul>
                         </li>
 
@@ -198,25 +200,18 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                             <a href="#" aria-expanded="false"><span>Produk & Layanan</span><span class="caret">&#9662;</span></a>
                             <ul class="dropdown-menu dropdown-menu-right">
                                 <li class="dropdown-submenu">
-                                    <a href="#" class="submenu-toggle"><span>Prakiraan</span><span class="submenu-caret">&#9656;</span></a>
+                                    <a href="#" class="submenu-toggle"><span>Publik</span><span class="submenu-caret">&#9656;</span></a>
                                     <ul class="submenu-menu">
                                         <li><a href="<?php echo BASE_PATH; ?>/prakiraan-cuaca-harian">Prakiraan Cuaca Harian</a></li>
                                         <li><a href="<?php echo BASE_PATH; ?>/warning-mews">Warning (Mews)</a></li>
                                         <li><a href="<?php echo BASE_PATH; ?>/potensi-hujan-harian">Potensi Hujan Harian</a></li>
                                         <li><a href="<?php echo BASE_PATH; ?>/peringatan-dini-cuaca-3-hari">Peringatan Dini Cuaca 3 Hari</a></li>
-                                        <li><a href="<?php echo BASE_PATH; ?>/prakicu-perairan">Prakicu Perairan</a></li>
-                                        <li><a href="<?php echo BASE_PATH; ?>/prakicu-pelabuhan">Prakicu Pelabuhan</a></li>
                                         <li><a href="<?php echo BASE_PATH; ?>/prakicu-mingguan">Prakicu Mingguan</a></li>
-                                        <!-- <li><a href="/prakiraan-iklim">Prakiraan Iklim</a></li> -->
-                                    </ul>
-                                </li>
-                                <li class="dropdown-submenu">
-                                    <a href="#" class="submenu-toggle"><span>Pengamatan</span><span class="submenu-caret">&#9656;</span></a>
-                                    <ul class="submenu-menu">
                                         <li><a href="<?php echo BASE_PATH; ?>/ikhtisar-cuaca">Ikhtisar Cuaca</a></li>
-                                        <li><a href="<?php echo BASE_PATH; ?>/hotspot">Hotspot</a></li>
                                         <li><a href="<?php echo BASE_PATH; ?>/kualitas-udara">Kualitas Udara</a></li>
+                                        <li><a href="<?php echo BASE_PATH; ?>/hotspot">Hotspot</a></li>
                                         <li><a href="<?php echo BASE_PATH; ?>/satelit">Satelit</a></li>
+                                        <!-- <li><a href="/prakiraan-iklim">Prakiraan Iklim</a></li> -->
                                     </ul>
                                 </li>
                                 <li class="dropdown-submenu">
@@ -224,6 +219,14 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                                     <ul class="submenu-menu">
                                         <li><a href="<?php echo BASE_PATH; ?>/cuaca-bandara">Cuaca Bandara</a></li>
                                         <li><a href="https://inasiam.bmkg.go.id/" target="_blank" rel="noopener noreferrer">INA-SIAM</a></li>
+                                    </ul>
+                                </li>
+                                <li class="dropdown-submenu">
+                                    <a href="#" class="submenu-toggle"><span>Maritim</span><span class="submenu-caret">&#9656;</span></a>
+                                    <ul class="submenu-menu">
+                                        <li><a href="<?php echo BASE_PATH; ?>/prakicu-perairan">Prakicu Perairan</a></li>
+                                        <li><a href="<?php echo BASE_PATH; ?>/prakicu-pelabuhan">Prakicu Pelabuhan</a></li>
+                                        <li><a href="https://maritim.bmkg.go.id/ofs" target="_blank" rel="noopener noreferrer">BMKG-OFS</a></li>
                                     </ul>
                                 </li>
                             </ul>
@@ -243,7 +246,7 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                                 <span>Publik</span>
                                 <span class="caret">&#9662;</span>
                             </a>
-                            <ul class="dropdown-menu">
+                            <ul class="dropdown-menu dropdown-menu-right">
                                 <li><a href="<?php echo BASE_PATH; ?>/indeks-kepuasan-masyarakat">Indeks Kepuasan Masyarakat</a></li>
                                 <li>
                                     <a href="<?php echo BASE_PATH; ?>/permintaan-data">
@@ -255,9 +258,6 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                             </ul>
                         </li>
 
-                        <li>
-                            <a href="<?php echo BASE_PATH; ?>/auth/login" class="nav-login-btn" style="border: 1px solid #0056b3; padding: 6px 12px; border-radius: 4px; color: #0056b3; font-weight: bold; margin-left: 10px;">Login</a>
-                        </li>
                     <?php endif; ?>
                 </ul>
             </nav>

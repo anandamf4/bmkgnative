@@ -22,9 +22,9 @@ date_default_timezone_set('Asia/Jakarta');
 $KODE_WILAYAH  = 'CJI';
 $NAMA_WILAYAH  = 'Jambi';
 
-$RSS_URL       = 'https://www.bmkg.go.id/alerts/nowcast/id/rss.xml';
-$CAP_BASE_URL  = 'https://www.bmkg.go.id/alerts/nowcast/id/';
-$IMG_BASE_URL  = 'https://nowcasting.bmkg.go.id/infografis/';
+$NOWCAST_URL   = 'https://api.bmkg.go.id/nowcasting/' . $KODE_WILAYAH;
+$IMG_BASE_URL  = 'https://api-apps.bmkg.go.id/api/warningcuaca/image?path=';
+$BMKG_API_KEY  = trim(getenv('BMKG_API_KEY') ?: ($_SERVER['BMKG_API_KEY'] ?? ''));
 
 /*
 |--------------------------------------------------------------------------
@@ -33,7 +33,7 @@ $IMG_BASE_URL  = 'https://nowcasting.bmkg.go.id/infografis/';
 */
 
 $CACHE_DIR          = __DIR__ . '/../cache/nowcast/';
-$CACHE_FILE         = $CACHE_DIR . 'nowcast-' . strtolower($KODE_WILAYAH) . '.json';
+$CACHE_FILE         = $CACHE_DIR . 'nowcast-' . strtolower($KODE_WILAYAH) . '-api-v3.json';
 $CACHE_HEADERS_FILE = $CACHE_DIR . 'nowcast-' . strtolower($KODE_WILAYAH) . '.headers.json';
 $CACHE_LOCK_FILE    = $CACHE_DIR . 'nowcast-' . strtolower($KODE_WILAYAH) . '.lock';
 $CACHE_EXPIRED        = 300;    // 5 menit
@@ -101,7 +101,7 @@ function getCache(string $cacheFile, int $expired): array|false
 
     $json = json_decode($content, true);
 
-    return $json ?: false;
+    return is_array($json) ? $json : false;
 }
 
 /*
@@ -178,11 +178,10 @@ function buildImageSources(string $kodePeringatan, string $kodeWilayah, string $
     $yyyy       = substr($tanggalStr, 0, 4);
     $mm         = substr($tanggalStr, 4, 2);
     $dd         = substr($tanggalStr, 6, 2);
-    $basePath   = "{$imgBaseUrl}{$kodeWilayah}/{$yyyy}/{$mm}/{$dd}/{$kodePeringatan}";
 
     return [
-        'image0' => $basePath . '_image0.jpg',
-        'image1' => $basePath . '_image1.jpg',
+        'image0' => $imgBaseUrl . rawurlencode("{$kodeWilayah}-{$yyyy}-{$mm}-{$dd}-{$kodePeringatan}_image0.jpg"),
+        'image1' => $imgBaseUrl . rawurlencode("{$kodeWilayah}-{$yyyy}-{$mm}-{$dd}-{$kodePeringatan}_image1.jpg"),
     ];
 }
 
@@ -550,8 +549,166 @@ function requestMultipleURLs(array $urls): array
 }
 
 /*
+|==========================================================================
+| API NOWCASTING BARU BMKG
+| Menggunakan endpoint /nowcasting/{id_wilayah} dengan X-API-KEY.
+|==========================================================================
+*/
+
+function requestNowcastingApi(string $url, string $apiKey): array
+{
+    $curl = curl_init();
+
+    curl_setopt_array($curl, [
+        CURLOPT_URL            => $url,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 30,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_HTTPHEADER     => [
+            'Accept: application/json',
+            'X-API-KEY: ' . $apiKey,
+        ],
+    ]);
+
+    $response = curl_exec($curl);
+    $httpCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    $contentType = (string) curl_getinfo($curl, CURLINFO_CONTENT_TYPE);
+    $error    = curl_error($curl);
+    curl_close($curl);
+
+    return [
+        'response'     => $response,
+        'http_code'    => $httpCode,
+        'error'        => $error,
+        'content_type' => $contentType,
+    ];
+}
+
+function normalizeNowcastImage(?string $imageUrl, string $kode): ?string
+{
+    $imageUrl = trim((string) $imageUrl);
+    if ($imageUrl === '') {
+        return null;
+    }
+
+    $filename = basename((string) parse_url($imageUrl, PHP_URL_PATH));
+    if (preg_match('/^([A-Z]{3})(\d{8}\d+_image[01]\.jpg)$/i', $filename, $matches)) {
+        $wilayah = strtoupper($matches[1]);
+        $file    = $matches[2];
+        $tanggal = substr($file, 0, 8);
+        $path    = $wilayah . '-' . substr($tanggal, 0, 4) . '-' . substr($tanggal, 4, 2)
+            . '-' . substr($tanggal, 6, 2) . '-' . $wilayah . $file;
+
+        return 'https://api-apps.bmkg.go.id/api/warningcuaca/image?path=' . rawurlencode($path);
+    }
+
+    return $imageUrl;
+}
+
+function normalizeNowcastItem(array $item): array
+{
+    $kode = trim((string) ($item['ID_Kode'] ?? $item['kode'] ?? ''));
+
+    return [
+        'kode'        => $kode,
+        'tanggal'     => substr($kode, 3, 8),
+        'nomor'       => (int) substr($kode, 11),
+        'pubDate'     => (string) ($item['date_update'] ?? ''),
+        'headline'    => (string) ($item['headline'] ?? 'Peringatan Dini Cuaca'),
+        'event'       => 'Hujan Sedang hingga Lebat',
+        'urgency'     => 'Immediate',
+        'severity'    => 'Moderate',
+        'certainty'   => 'Observed',
+        'effective'   => formatWaktuWIB((string) ($item['date_start'] ?? '-')),
+        'expires'     => formatWaktuWIB((string) ($item['expired'] ?? '-')),
+        'senderName'  => 'BMKG',
+        'description' => (string) ($item['description'] ?? ''),
+        'areaDesc'    => 'Provinsi Jambi',
+        'images'      => [
+            'image0' => normalizeNowcastImage($item['infografis'] ?? null, $kode),
+            'image1' => normalizeNowcastImage($item['text'] ?? null, $kode),
+        ],
+        'source'      => 'BMKG_NOWCASTING_API',
+    ];
+}
+
+$cachedData = getCache($CACHE_FILE, $CACHE_EXPIRED);
+
+if ($cachedData !== false) {
+    responseJson(true, 'Berhasil mengambil data nowcasting dari cache.', [
+        'source'     => 'CACHE',
+        'wilayah'    => $NAMA_WILAYAH,
+        'peringatan' => $cachedData,
+    ]);
+}
+
+if ($BMKG_API_KEY === '') {
+    responseJson(false, 'API key BMKG belum dikonfigurasi.', null, 500);
+}
+
+$nowcastRequest = requestNowcastingApi($NOWCAST_URL, $BMKG_API_KEY);
+$nowcastJson = json_decode((string) $nowcastRequest['response'], true);
+$providerMessage = '';
+
+if (is_array($nowcastJson)) {
+    $providerMessage = (string) (
+        $nowcastJson['message']
+        ?? $nowcastJson['detail']
+        ?? $nowcastJson['error']
+        ?? ''
+    );
+}
+
+if (
+    $nowcastRequest['http_code'] === 404 &&
+    stripos($providerMessage, 'Tidak ada peringatan dini cuaca aktif') !== false
+) {
+    saveCache($CACHE_FILE, []);
+    responseJson(true, $providerMessage, [
+        'source'     => 'BMKG_NOWCASTING_API',
+        'wilayah'    => $NAMA_WILAYAH,
+        'peringatan' => [],
+    ]);
+}
+
+if ($nowcastRequest['error'] !== '' || $nowcastRequest['http_code'] !== 200) {
+    if ($providerMessage === '') {
+        $providerMessage = trim(strip_tags((string) $nowcastRequest['response']));
+    }
+
+    responseJson(false, 'Gagal mengambil data nowcasting BMKG.', [
+        'http_code'       => $nowcastRequest['http_code'],
+        'error'           => $nowcastRequest['error'],
+        'content_type'    => $nowcastRequest['content_type'],
+        'provider_message' => substr($providerMessage, 0, 300),
+    ], 502);
+}
+
+if (!is_array($nowcastJson)) {
+    responseJson(false, 'Respons nowcasting BMKG tidak valid.', null, 502);
+}
+
+$nowcastItems = array_is_list($nowcastJson) ? $nowcastJson : [$nowcastJson];
+$peringatan   = [];
+foreach ($nowcastItems as $nowcastItem) {
+    if (is_array($nowcastItem) && !empty($nowcastItem['ID_Kode'])) {
+        $peringatan[] = normalizeNowcastItem($nowcastItem);
+    }
+}
+
+saveCache($CACHE_FILE, $peringatan);
+
+responseJson(true, 'Berhasil mengambil data nowcasting BMKG.', [
+    'source'     => 'BMKG_NOWCASTING_API',
+    'wilayah'    => $NAMA_WILAYAH,
+    'peringatan' => $peringatan,
+]);
+
+/*
 |--------------------------------------------------------------------------
-| CEK CACHE — Kembalikan langsung jika masih segar
+| KODE LAMA RSS/CAP — dipertahankan sebagai referensi historis
 |--------------------------------------------------------------------------
 */
 

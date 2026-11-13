@@ -277,7 +277,7 @@ function renderKritikSaranRows(array $items, int $offset): string
                             </button>
                             <button type="button" class="kebab-dropdown-item" data-modal-open="#modal-edit-<?php echo $id; ?>">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                                Edit / Tanggapi
+                                Edit
                             </button>
                             <?php if ($isAdmin): ?>
                                 <div class="kebab-dropdown-sep"></div>
@@ -506,6 +506,8 @@ $isAdminUser = ($_SESSION['role'] ?? '') === 'admin';
             border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 600; color: #ffffff;
             cursor: pointer; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(195, 68, 68, 0.2); line-height: 1; height: 38px;
         }
+        .ks-btn-bulk-delete:hover { background: #a83838; border-color: #a83838; }
+        .ks-bulk-delete-icon { width: 15px; height: 15px; fill: #ffffff; }
         #kritik-saran-table table { width: 100% !important; min-width: 760px !important; }
         #kritik-saran-table th, #kritik-saran-table td { text-align: center !important; vertical-align: middle !important; }
         #kritik-saran-table th:nth-child(3), #kritik-saran-table td:nth-child(3) { min-width: 180px; }
@@ -542,6 +544,7 @@ $isAdminUser = ($_SESSION['role'] ?? '') === 'admin';
                     </div>
                 </div>
 
+                <div class="dashboard-filter-actions">
                 <button type="submit" class="btn ks-btn-filter-main">
                     <svg viewBox="0 0 24 24" style="width: 15px; height: 15px; fill: currentColor;"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
                     Filter
@@ -551,7 +554,13 @@ $isAdminUser = ($_SESSION['role'] ?? '') === 'admin';
                     <svg viewBox="0 0 24 24" style="width: 16px; height: 16px; fill: currentColor;"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
                 </a>
 
-                <a id="kritik-saran-export-btn" class="btn ks-btn-export-main" href="<?php echo BASE_PATH; ?>/dashboard/kritik-dan-saran?export=1&q=<?php echo urlencode($filterSearch); ?>&tgl_mulai=<?php echo urlencode($filterTglMulai); ?>&tgl_selesai=<?php echo urlencode($filterTglSelesai); ?>">&#128190; Ekspor</a>
+                <a id="kritik-saran-export-btn" class="btn ks-btn-export-main"
+                   href="<?php echo BASE_PATH; ?>/dashboard/kritik-dan-saran?export=1&q=<?php echo urlencode($filterSearch); ?>&tgl_mulai=<?php echo urlencode($filterTglMulai); ?>&tgl_selesai=<?php echo urlencode($filterTglSelesai); ?>"
+                   style="display:inline-flex;align-items:center;gap:6px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    Ekspor
+                </a>
+                </div>
             </form>
         </div>
 

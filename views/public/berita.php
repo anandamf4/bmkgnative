@@ -39,10 +39,39 @@ function parseBeritaImagePaths(?string $value): array
     }));
 }
 
-function getPrimaryBeritaImage(?string $value): string
+function getExistingBeritaImagePaths(?string $value, string $publicRootDir): array
 {
-    $paths = parseBeritaImagePaths($value);
-    return $paths[0] ?? "";
+    $rootPath = realpath($publicRootDir);
+    if ($rootPath === false) {
+        return [];
+    }
+
+    $rootPrefix = rtrim($rootPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    $basePath = trim((string) BASE_PATH, "/\\");
+    $existingPaths = [];
+
+    foreach (parseBeritaImagePaths($value) as $imgPath) {
+        if (preg_match('~^(?:https?:)?//~i', $imgPath)) {
+            $existingPaths[] = $imgPath;
+            continue;
+        }
+
+        $relativePath = ltrim($imgPath, "/\\");
+        if ($basePath !== "" && strpos($relativePath, $basePath . "/") === 0) {
+            $relativePath = substr($relativePath, strlen($basePath) + 1);
+        }
+
+        $filePath = realpath($rootPath . DIRECTORY_SEPARATOR . str_replace(["/", "\\"], DIRECTORY_SEPARATOR, $relativePath));
+        if (
+            $filePath !== false
+            && is_file($filePath)
+            && strncasecmp($filePath, $rootPrefix, strlen($rootPrefix)) === 0
+        ) {
+            $existingPaths[] = $imgPath;
+        }
+    }
+
+    return $existingPaths;
 }
 
 function excerptText(string $text, int $limit = 180): string
@@ -133,8 +162,9 @@ include __DIR__ . '/../../includes/header.php';
             <?php else: ?>
                 <?php foreach ($publishedItems as $news): ?>
                     <?php
-                    $newsImg = getPrimaryBeritaImage((string) ($news["gambar"] ?? ""));
-                    if ($newsImg !== "" && strpos($newsImg, 'http') === false) {
+                    $imagePaths = getExistingBeritaImagePaths((string) ($news["gambar"] ?? ""), __DIR__ . "/../../public");
+                    $newsImg = $imagePaths[0] ?? "";
+                    if ($newsImg !== "" && !preg_match('~^(?:https?:)?//~i', $newsImg)) {
                         $newsImg = BASE_PATH . "/" . ltrim($newsImg, '/');
                     }
                     $publishDate = !empty($news["tanggal_upload"]) ? date("d M Y", strtotime($news["tanggal_upload"])) : "-";
@@ -204,26 +234,24 @@ include __DIR__ . '/../../includes/header.php';
     </div>
 
     <!-- Sidebar: Berita Populer — ditampilkan di bawah daftar artikel -->
-    <aside>
-        <div style="background: #ffffff; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #f1f5f9;">
-            <h4 style="font-size: 16px; font-weight: 700; color: #1e293b; margin: 0 0 16px; border-bottom: 2px solid #2563eb; padding-bottom: 10px; display: flex; align-items: center; gap: 8px;">
-                <svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" style="width:16px;height:16px;flex-shrink:0;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+    <aside class="berita-sidebar">
+        <div class="popular-panel">
+            <h4 class="popular-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
                 Berita Populer
             </h4>
-            <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 14px;">
+            <ul class="popular-panel-list">
                 <?php if (count($popularItems) === 0): ?>
-                    <li style="color: #64748b; font-size: 13.5px;">Belum ada berita populer.</li>
+                    <li class="popular-panel-empty">Belum ada berita populer.</li>
                 <?php else: ?>
                     <?php foreach ($popularItems as $pop): ?>
                         <?php $popDate = !empty($pop["tanggal_upload"]) ? date("d M Y", strtotime($pop["tanggal_upload"])) : "-"; ?>
-                        <li style="border-bottom: 1px solid #f1f5f9; padding-bottom: 12px;">
-                            <span style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #94a3b8; margin-bottom: 4px;">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:11px;height:11px;"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                        <li class="popular-panel-item">
+                            <span class="popular-panel-date">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
                                 <?php echo htmlspecialchars($popDate, ENT_QUOTES, "UTF-8"); ?>
                             </span>
-                            <a href="<?php echo BASE_PATH; ?>/berita-detail?id=<?php echo (int) ($pop["id"] ?? 0); ?>"
-                               style="font-size: 14px; font-weight: 600; color: #334155; text-decoration: none; line-height: 1.4; transition: color 0.2s;"
-                               onmouseover="this.style.color='#2563eb'" onmouseout="this.style.color='#334155'">
+                            <a class="popular-panel-link" href="<?php echo BASE_PATH; ?>/berita-detail?id=<?php echo (int) ($pop["id"] ?? 0); ?>">
                                 <?php echo htmlspecialchars((string) ($pop["judul"] ?? ""), ENT_QUOTES, "UTF-8"); ?>
                             </a>
                         </li>

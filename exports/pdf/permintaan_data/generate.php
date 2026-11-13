@@ -27,6 +27,7 @@ require_once $autoloadPath;
 
 // Load koneksi database
 require_once $projectRoot . '/config/koneksi.php';
+require_once $projectRoot . '/includes/permintaan-data-ticket-security.php';
 
 // Mulai session jika belum (untuk keamanan: pastikan user punya session valid)
 if (session_status() === PHP_SESSION_NONE) {
@@ -42,6 +43,13 @@ $nomorTiket = isset($_GET['tiket']) ? trim((string) $_GET['tiket']) : '';
 if ($nomorTiket === '') {
     http_response_code(400);
     die('Parameter tiket tidak valid.');
+}
+
+$retryAfter = consumePermintaanTicketAttempt($koneksi);
+if ($retryAfter > 0) {
+    http_response_code(429);
+    header('Retry-After: ' . $retryAfter);
+    die('Batas percobaan tiket tercapai. Silakan coba lagi setelah beberapa saat.');
 }
 
 // ===== 3. Ambil Data dari Database =====
@@ -64,6 +72,40 @@ $stmt->close();
 if ($data === null) {
     http_response_code(404);
     die('Data permintaan tidak ditemukan untuk tiket: ' . htmlspecialchars($nomorTiket, ENT_QUOTES, 'UTF-8'));
+}
+
+if (!$koneksi->query(
+    "CREATE TABLE IF NOT EXISTS permintaan_data_pengaturan (
+        id TINYINT UNSIGNED PRIMARY KEY,
+        nomor_contact_person VARCHAR(30) NOT NULL DEFAULT ''
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+)) {
+    http_response_code(500);
+    die('Gagal menyiapkan pengaturan contact person.');
+}
+if (!$koneksi->query("INSERT IGNORE INTO permintaan_data_pengaturan (id, nomor_contact_person) VALUES (1, '')")) {
+    http_response_code(500);
+    die('Gagal memuat pengaturan contact person.');
+}
+
+$contactPersonNumber = '';
+$stmtContact = $koneksi->prepare("SELECT nomor_contact_person FROM permintaan_data_pengaturan WHERE id = 1 LIMIT 1");
+if (!$stmtContact) {
+    http_response_code(500);
+    die('Gagal mempersiapkan query contact person.');
+}
+$stmtContact->execute();
+$contactResult = $stmtContact->get_result();
+if ($contactResult instanceof mysqli_result) {
+    $contactRow = $contactResult->fetch_assoc();
+    $contactPersonNumber = trim((string) ($contactRow['nomor_contact_person'] ?? ''));
+    $contactResult->free();
+}
+$stmtContact->close();
+
+$contactPersonWhatsapp = preg_replace('/\D/', '', $contactPersonNumber);
+if (is_string($contactPersonWhatsapp) && str_starts_with($contactPersonWhatsapp, '0')) {
+    $contactPersonWhatsapp = '62' . substr($contactPersonWhatsapp, 1);
 }
 
 // ===== 4. Siapkan Aset: CSS & Logo =====

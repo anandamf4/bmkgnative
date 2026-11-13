@@ -2,93 +2,42 @@
 date_default_timezone_set('Asia/Jakarta');
 
 /**
- * Koneksi database MySQL untuk project bmkgnative.
- * Sesuaikan username/password jika konfigurasi MySQL berbeda.
+ * Konfigurasi BMKG_DB_* mengesampingkan default Laragon lokal.
+ * Selain APP_ENV=local, seluruh variabel koneksi wajib disediakan.
  */
 
-$dbHost = "localhost";
-$dbUser = "root";
-$dbPass = "";
-$dbName = "bmkgnative";
+$appEnvironment = strtolower((string) (getenv("APP_ENV") ?: "local"));
+$hostEnvironment = getenv("BMKG_DB_HOST");
+$userEnvironment = getenv("BMKG_DB_USER");
+$passwordEnvironment = getenv("BMKG_DB_PASSWORD");
+$nameEnvironment = getenv("BMKG_DB_NAME");
 
-$koneksi = new mysqli($dbHost, $dbUser, $dbPass, $dbName);
-
-if ($koneksi->connect_error) {
-    die("Koneksi database gagal: " . $koneksi->connect_error);
+if (
+    $appEnvironment !== "local"
+    && (
+        $hostEnvironment === false || $hostEnvironment === ""
+        || $userEnvironment === false || $userEnvironment === ""
+        || $passwordEnvironment === false || $passwordEnvironment === ""
+        || $nameEnvironment === false || $nameEnvironment === ""
+    )
+) {
+    error_log("Database configuration is incomplete for the configured environment.");
+    http_response_code(500);
+    exit("Database configuration unavailable.");
 }
 
-$koneksi->set_charset("utf8mb4");
+$dbHost = $hostEnvironment ?: "localhost";
+$dbUser = $userEnvironment ?: "root";
+$dbPass = $passwordEnvironment === false ? "" : $passwordEnvironment;
+$dbName = $nameEnvironment ?: "bmkgnative";
 
-// Inisialisasi tabel users secara otomatis untuk otentikasi login
-$koneksi->query(
-    "CREATE TABLE IF NOT EXISTS users (
-        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        username VARCHAR(50) NOT NULL UNIQUE,
-        password VARCHAR(255) NOT NULL,
-        nama VARCHAR(100) NOT NULL,
-        role ENUM('admin', 'tu', 'publikasi', 'forecaster') NOT NULL DEFAULT 'tu',
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-);
-
-// Pastikan baris lama yang menggunakan role selain enum baru diubah terlebih dahulu agar ALTER TABLE tidak error
 try {
-    @$koneksi->query("UPDATE users SET role = 'tu' WHERE role NOT IN ('admin', 'tu', 'publikasi', 'forecaster')");
-} catch (Throwable $e) {}
-
-// Pastikan enum role di database memiliki semua pilihan terbaru
-$koneksi->query("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'tu', 'publikasi', 'forecaster') NOT NULL DEFAULT 'tu'");
-
-// Seed user default jika tabel masih kosong atau belum lengkap
-$userCheck = $koneksi->query("SELECT COUNT(*) AS total FROM users");
-$userRow = $userCheck ? $userCheck->fetch_assoc() : null;
-$totalUsers = $userRow ? (int) $userRow['total'] : 0;
-
-$pubCheck = $koneksi->query("SELECT COUNT(*) AS total FROM users WHERE role = 'publikasi'");
-$pubRow = $pubCheck ? $pubCheck->fetch_assoc() : null;
-$hasPublikasi = $pubRow && (int)$pubRow['total'] > 0;
-
-if ($totalUsers < 4 || !$hasPublikasi) {
-    // Jika data kosong atau belum lengkap, bersihkan dan seed ulang agar konsisten
-    $koneksi->query("TRUNCATE TABLE users");
-
-    $adminPass = password_hash('admin123', PASSWORD_DEFAULT);
-    $tuPass = password_hash('tu123', PASSWORD_DEFAULT);
-    $publikasiPass = password_hash('publikasi123', PASSWORD_DEFAULT);
-    $forecasterPass = password_hash('forecaster123', PASSWORD_DEFAULT);
-
-    $stmt = $koneksi->prepare("INSERT INTO users (username, password, nama, role) VALUES (?, ?, ?, ?)");
-    if ($stmt) {
-        // 1. Admin
-        $roleAdmin = 'admin';
-        $namaAdmin = 'Administrator';
-        $userAdmin = 'admin';
-        $stmt->bind_param("ssss", $userAdmin, $adminPass, $namaAdmin, $roleAdmin);
-        $stmt->execute();
-
-        // 2. Tata Usaha (TU)
-        $roleTu = 'tu';
-        $namaTu = 'Tata Usaha';
-        $userTu = 'tu';
-        $stmt->bind_param("ssss", $userTu, $tuPass, $namaTu, $roleTu);
-        $stmt->execute();
-
-        // 3. Publikasi
-        $rolePublikasi = 'publikasi';
-        $namaPublikasi = 'Staf Publikasi';
-        $userPublikasi = 'publikasi';
-        $stmt->bind_param("ssss", $userPublikasi, $publikasiPass, $namaPublikasi, $rolePublikasi);
-        $stmt->execute();
-
-        // 4. Forecaster
-        $roleForecaster = 'forecaster';
-        $namaForecaster = 'Staf Forecaster';
-        $userForecaster = 'forecaster';
-        $stmt->bind_param("ssss", $userForecaster, $forecasterPass, $namaForecaster, $roleForecaster);
-        $stmt->execute();
-
-        $stmt->close();
-    }
+    $koneksi = new mysqli($dbHost, $dbUser, $dbPass, $dbName);
+    $koneksi->set_charset("utf8mb4");
+} catch (mysqli_sql_exception $e) {
+    error_log("Database connection failed: " . $e->getMessage());
+    http_response_code(500);
+    exit("Database connection unavailable.");
 }
 
 // ============================================================

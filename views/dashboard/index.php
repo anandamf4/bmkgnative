@@ -25,7 +25,7 @@ $isAdmin   = ($role === 'admin');
 // Flag Hak Akses Tampilan Komponen Dashboard per Role (Server-side)
 $canViewStats            = in_array($role, ['admin', 'tu'], true);
 $canViewBeritaChart      = in_array($role, ['admin', 'publikasi'], true);
-$canViewKegiatanChart    = in_array($role, ['admin', 'tu'], true);
+$canViewKegiatanChart    = in_array($role, ['admin', 'publikasi'], true);
 $canViewCharts           = ($canViewBeritaChart || $canViewKegiatanChart);
 $canViewNotifPanel       = true; // Tampil untuk semua role
 $canViewSchedule         = in_array($role, ['admin', 'forecaster', 'publikasi'], true);
@@ -93,12 +93,18 @@ if ($stmtStats) {
 // Ambil detail permintaan yang belum selesai (khusus admin & tu)
 // ============================================================
 $notifDetailList = [];
+$requestQueue = [];
+$queuePage = 1;
+$queuePerPage = 10;
+$queueTotalPages = 1;
+$queueOffset = 0;
 if ($canNotifPermintaanData) {
+    $requestOrder = $role === 'tu' ? 'ASC' : 'DESC';
     $stmtNotifDetail = $koneksi->prepare(
-        "SELECT nomor_tiket, nama_lengkap, instansi, status_permintaan, created_at
+        "SELECT id, nomor_tiket, nama_lengkap, instansi, status_permintaan, created_at
          FROM permintaan_data
          WHERE status = 'belum selesai'
-         ORDER BY created_at DESC
+         ORDER BY created_at $requestOrder, id $requestOrder
          LIMIT 50"
     );
     if ($stmtNotifDetail) {
@@ -110,6 +116,37 @@ if ($canNotifPermintaanData) {
                 $notifDetailList[] = $rowND;
             }
             $resND->free();
+        }
+    }
+    if (in_array($role, ['admin', 'tu'], true)) {
+        $requestedPage = filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+        if ($requestedPage !== false && $requestedPage !== null) {
+            $queuePage = $requestedPage;
+        }
+        $queueTotalPages = max(1, (int) ceil($statNotif / $queuePerPage));
+        $queuePage = min($queuePage, $queueTotalPages);
+        $queueOffset = ($queuePage - 1) * $queuePerPage;
+
+        $stmtQueue = $koneksi->prepare(
+            "SELECT id, nomor_tiket, nama_lengkap, instansi, status_permintaan, created_at
+             FROM permintaan_data
+             WHERE status = 'belum selesai'
+             ORDER BY created_at ASC, id ASC
+             LIMIT ? OFFSET ?"
+        );
+        if ($stmtQueue) {
+            $stmtQueue->bind_param('ii', $queuePerPage, $queueOffset);
+            $stmtQueue->execute();
+            $resQueue = $stmtQueue->get_result();
+            $stmtQueue->close();
+            if ($resQueue instanceof mysqli_result) {
+                while ($rowQueue = $resQueue->fetch_assoc()) {
+                    $requestQueue[] = $rowQueue;
+                }
+                $resQueue->free();
+            }
         }
     }
 }
@@ -243,9 +280,11 @@ $lastBuletin      = getLastUpdateTime($koneksi, 'buletin', 'created_at');
 // Notifikasi Terbaru (server-side per role)
 // ============================================================
 $notifications = [];
+$publicationNotifications = [];
+$activityNotifications = [];
 
 $canNotifPermintaanData  = in_array($role, ['admin', 'tu'], true);
-$canNotifJadwalKepatuhan = in_array($role, ['admin', 'forecaster'], true);
+$canNotifJadwalKepatuhan = in_array($role, ['admin', 'forecaster', 'publikasi'], true);
 
 // 1. Permintaan data belum selesai (hanya admin & tu)
 if ($canNotifPermintaanData && $statNotif > 0) {
@@ -316,7 +355,7 @@ if ($canNotifJadwalKepatuhan) {
             $notifications[] = [
                 'type' => 'warning',
                 'icon' => '⚠️',
-                'text' => "Anda belum menambahkan data <strong>" . htmlspecialchars('Hotspot Pagi', ENT_QUOTES, 'UTF-8') . "</strong> hari ini",
+                'text' => "Data <strong>" . htmlspecialchars('Hotspot Pagi', ENT_QUOTES, 'UTF-8') . "</strong> hari ini belum ditambahkan",
                 'sub'  => 'Jadwal: setiap hari pukul 05.00 WIB',
             ];
         }
@@ -324,7 +363,7 @@ if ($canNotifJadwalKepatuhan) {
             $notifications[] = [
                 'type' => 'warning',
                 'icon' => '⚠️',
-                'text' => "Anda belum menambahkan data <strong>" . htmlspecialchars('Hotspot Sore', ENT_QUOTES, 'UTF-8') . "</strong> hari ini",
+                'text' => "Data <strong>" . htmlspecialchars('Hotspot Sore', ENT_QUOTES, 'UTF-8') . "</strong> hari ini belum ditambahkan",
                 'sub'  => 'Jadwal: setiap hari pukul 17.00 WIB',
             ];
         }
@@ -342,74 +381,103 @@ if ($canNotifJadwalKepatuhan) {
     }
 }
 
-// 3. Notifikasi Publikasi Konten (khusus role publikasi - dari siapapun)
-if ($role === 'publikasi') {
+// 3. Notifikasi publikasi konten untuk admin dan publikasi
+if (in_array($role, ['admin', 'publikasi'], true)) {
     $pubItems = [];
 
-    // Query Berita terbaru yang di-publish oleh siapapun
-    $stmtB = $koneksi->prepare(
-        "SELECT judul, created_at, updated_at
-         FROM berita
-         WHERE (status = 'Publish' OR status = 'publish')
-         ORDER BY updated_at DESC, created_at DESC
-         LIMIT 10"
-    );
-    if ($stmtB) {
-        $stmtB->execute();
-        $resB = $stmtB->get_result();
-        if ($resB instanceof mysqli_result) {
-            while ($rowB = $resB->fetch_assoc()) {
-                $pTime = !empty($rowB['updated_at']) ? $rowB['updated_at'] : $rowB['created_at'];
-                $pubItems[] = [
-                    'time_raw' => strtotime($pTime),
-                    'type'     => 'success',
-                    'icon'     => '📰',
-                    'text'     => "Berita '<strong>" . htmlspecialchars($rowB['judul'], ENT_QUOTES, 'UTF-8') . "</strong>' baru saja dipublish pada " . date('d M Y H:i', strtotime($pTime)) . " WIB",
-                    'sub'      => 'Konten Berita',
-                ];
+    if (in_array($role, ['admin', 'publikasi'], true)) {
+        // Berita dan buletin hanya untuk admin dan publikasi.
+        $stmtB = $koneksi->prepare(
+            "SELECT judul, created_at, updated_at
+             FROM berita
+             WHERE (status = 'Publish' OR status = 'publish')
+             ORDER BY updated_at DESC, created_at DESC
+             LIMIT 10"
+        );
+        if ($stmtB) {
+            $stmtB->execute();
+            $resB = $stmtB->get_result();
+            if ($resB instanceof mysqli_result) {
+                while ($rowB = $resB->fetch_assoc()) {
+                    $pTime = !empty($rowB['updated_at']) ? $rowB['updated_at'] : $rowB['created_at'];
+                    $pubItems[] = [
+                        'time_raw' => strtotime($pTime),
+                        'type'     => 'success',
+                        'icon'     => '📰',
+                        'text'     => "Berita '<strong>" . htmlspecialchars($rowB['judul'], ENT_QUOTES, 'UTF-8') . "</strong>' baru saja dipublish pada " . date('d M Y H:i', strtotime($pTime)) . " WIB",
+                        'sub'      => 'Konten Berita',
+                    ];
+                }
+                $resB->free();
             }
-            $resB->free();
+            $stmtB->close();
         }
-        $stmtB->close();
+
+        $stmtBul = $koneksi->prepare(
+            "SELECT judul, created_at, updated_at
+             FROM buletin
+             WHERE (LOWER(status) = 'publish')
+             ORDER BY updated_at DESC, created_at DESC
+             LIMIT 10"
+        );
+        if ($stmtBul) {
+            $stmtBul->execute();
+            $resBul = $stmtBul->get_result();
+            if ($resBul instanceof mysqli_result) {
+                while ($rowBul = $resBul->fetch_assoc()) {
+                    $pTime = !empty($rowBul['updated_at']) ? $rowBul['updated_at'] : $rowBul['created_at'];
+                    $pubItems[] = [
+                        'time_raw' => strtotime($pTime),
+                        'type'     => 'success',
+                        'icon'     => '📚',
+                        'text'     => "Buletin '<strong>" . htmlspecialchars($rowBul['judul'], ENT_QUOTES, 'UTF-8') . "</strong>' baru saja dipublish pada " . date('d M Y H:i', strtotime($pTime)) . " WIB",
+                        'sub'      => 'Konten Buletin',
+                    ];
+                }
+                $resBul->free();
+            }
+            $stmtBul->close();
+        }
     }
 
-    // Query Buletin terbaru yang di-publish oleh siapapun
-    $stmtBul = $koneksi->prepare(
-        "SELECT judul, created_at, updated_at
-         FROM buletin
-         WHERE (LOWER(status) = 'publish')
-         ORDER BY updated_at DESC, created_at DESC
-         LIMIT 10"
-    );
-    if ($stmtBul) {
-        $stmtBul->execute();
-        $resBul = $stmtBul->get_result();
-        if ($resBul instanceof mysqli_result) {
-            while ($rowBul = $resBul->fetch_assoc()) {
-                $pTime = !empty($rowBul['updated_at']) ? $rowBul['updated_at'] : $rowBul['created_at'];
-                $pubItems[] = [
-                    'time_raw' => strtotime($pTime),
-                    'type'     => 'success',
-                    'icon'     => '📚',
-                    'text'     => "Buletin '<strong>" . htmlspecialchars($rowBul['judul'], ENT_QUOTES, 'UTF-8') . "</strong>' baru saja dipublish pada " . date('d M Y H:i', strtotime($pTime)) . " WIB",
-                    'sub'      => 'Konten Buletin',
-                ];
+    if (in_array($role, ['admin', 'publikasi'], true)) {
+        $stmtKegiatan = $koneksi->prepare(
+            "SELECT judul, created_at, updated_at
+             FROM kegiatan_terkini
+             WHERE status = 'Publish'
+             ORDER BY updated_at DESC, created_at DESC
+             LIMIT 10"
+        );
+        if ($stmtKegiatan) {
+            $stmtKegiatan->execute();
+            $resKegiatan = $stmtKegiatan->get_result();
+            if ($resKegiatan instanceof mysqli_result) {
+                while ($rowKegiatan = $resKegiatan->fetch_assoc()) {
+                    $pTime = !empty($rowKegiatan['updated_at']) ? $rowKegiatan['updated_at'] : $rowKegiatan['created_at'];
+                    $pubItems[] = [
+                        'time_raw' => strtotime($pTime),
+                        'type'     => 'success',
+                        'icon'     => '📅',
+                        'text'     => "Kegiatan Terkini '<strong>" . htmlspecialchars($rowKegiatan['judul'], ENT_QUOTES, 'UTF-8') . "</strong>' baru saja dipublish pada " . date('d M Y H:i', strtotime($pTime)) . " WIB",
+                        'sub'      => 'Konten Kegiatan Terkini',
+                    ];
+                }
+                $resKegiatan->free();
             }
-            $resBul->free();
+            $stmtKegiatan->close();
         }
-        $stmtBul->close();
     }
 
-    // Urutkan gabungan Berita + Buletin berdasarkan tanggal publish terbaru
+    // Urutkan seluruh publikasi terbaru berdasarkan waktu update.
     usort($pubItems, function ($a, $b) {
         return $b['time_raw'] <=> $a['time_raw'];
     });
 
-    // Ambil maksimal 5 notifikasi publikasi terbaru
-    $pubItems = array_slice($pubItems, 0, 5);
+    $publicationLimit = $role === 'publikasi' ? 10 : 5;
+    $pubItems = array_slice($pubItems, 0, $publicationLimit);
 
     foreach ($pubItems as $pi) {
-        $notifications[] = [
+        $publicationNotifications[] = [
             'type' => $pi['type'],
             'icon' => $pi['icon'],
             'text' => $pi['text'],
@@ -418,7 +486,38 @@ if ($role === 'publikasi') {
     }
 }
 
-if (empty($notifications)) {
+// Aktivitas terbaru hanya ditampilkan kepada admin.
+if ($isAdmin) {
+    $stmtActivity = $koneksi->prepare(
+        "SELECT nama, username, aktivitas, modul, keterangan, created_at
+         FROM activity_log
+         ORDER BY created_at DESC
+         LIMIT 5"
+    );
+    if ($stmtActivity) {
+        $stmtActivity->execute();
+        $resActivity = $stmtActivity->get_result();
+        $stmtActivity->close();
+        if ($resActivity instanceof mysqli_result) {
+            while ($rowActivity = $resActivity->fetch_assoc()) {
+                $activityName = !empty($rowActivity['nama']) ? $rowActivity['nama'] : $rowActivity['username'];
+                $activityTime = strtotime($rowActivity['created_at']);
+                $activityDetail = trim((string) $rowActivity['keterangan']);
+                $activityNotifications[] = [
+                    'type' => 'info',
+                    'icon' => '🕒',
+                    'text' => '<strong>' . htmlspecialchars($activityName, ENT_QUOTES, 'UTF-8') . '</strong>: ' . htmlspecialchars($rowActivity['aktivitas'], ENT_QUOTES, 'UTF-8'),
+                    'sub'  => htmlspecialchars($rowActivity['modul'], ENT_QUOTES, 'UTF-8')
+                        . ($activityDetail !== '' ? ' — ' . htmlspecialchars($activityDetail, ENT_QUOTES, 'UTF-8') : '')
+                        . ($activityTime ? ' · ' . date('d M Y H:i', $activityTime) . ' WIB' : ''),
+                ];
+            }
+            $resActivity->free();
+        }
+    }
+}
+
+if (empty($notifications) && empty($publicationNotifications) && empty($activityNotifications)) {
     $notifications[] = [
         'type' => 'info',
         'icon' => '✅',
@@ -426,6 +525,9 @@ if (empty($notifications)) {
         'sub'  => 'Semua tugas telah terpenuhi / tidak ada peringatan untuk peran Anda saat ini',
     ];
 }
+
+$statusNotifications = $notifications;
+$notifications = array_merge($notifications, $publicationNotifications, $activityNotifications);
 
 // Helper: format badge status jadwal
 function schedBadge(int $count): string
@@ -442,12 +544,12 @@ function schedBadge(int $count): string
 include __DIR__ . '/../../includes/header.php';
 ?>
 
-<link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/dashboard-home.css?v=1.0.4">
+<link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/dashboard-home.css?v=1.0.13">
 
-<section class="container" style="padding-top: 10px; padding-bottom: 32px;">
+<section class="container dashboard-home-page" style="padding-top: 0; padding-bottom: 0; margin-top: -10px !important;">
 
     <!-- Welcome Header -->
-    <div class="card" style="padding: 20px 24px; margin-bottom: 24px; background: linear-gradient(135deg, #1d4ed8 0%, #0e3a9c 100%); color: #fff; border-radius: 10px; border: none; box-shadow: 0 4px 16px rgba(29,78,216,0.25);">
+    <div class="card" style="padding: 20px 24px; margin-top: 0; margin-bottom: 14px; background: linear-gradient(135deg, #1d4ed8 0%, #0e3a9c 100%); color: #fff; border-radius: 10px; border: none; box-shadow: 0 4px 16px rgba(29,78,216,0.25);">
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
             <div>
                 <h2 style="margin: 0 0 4px 0; font-size: 22px; font-weight:700;">Selamat Datang, <?php echo htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8'); ?>!</h2>
@@ -529,7 +631,7 @@ include __DIR__ . '/../../includes/header.php';
             <div class="dbh-charts-row" <?php if (!($canViewBeritaChart && $canViewKegiatanChart)): ?>style="grid-template-columns: 1fr;"<?php endif; ?>>
                 <?php if ($canViewBeritaChart): ?>
                 <div class="dbh-chart-wrap">
-                    <h4>Jumlah Berita</h4>
+                    <h4>Berita</h4>
                     <div class="dbh-chart-canvas-wrap">
                         <canvas id="chartBerita"></canvas>
                     </div>
@@ -591,10 +693,10 @@ include __DIR__ . '/../../includes/header.php';
             <!-- Modal Body — daftar notifikasi -->
             <div style="overflow-y:auto; padding:16px 22px; flex:1;">
                 <!-- Notifikasi kepatuhan/umum -->
-                <?php if (!empty($notifications)): ?>
+                <?php if (!empty($statusNotifications)): ?>
                 <p style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin:0 0 10px;">Peringatan & Status</p>
                 <ul class="dbh-notif-list" style="margin-bottom:18px;">
-                    <?php foreach ($notifications as $notif): ?>
+                    <?php foreach ($statusNotifications as $notif): ?>
                     <li class="dbh-notif-item <?php echo htmlspecialchars($notif['type'], ENT_QUOTES, 'UTF-8'); ?>">
                         <span class="dbh-notif-dot"></span>
                         <div class="dbh-notif-body">
@@ -609,7 +711,7 @@ include __DIR__ . '/../../includes/header.php';
 
                 <!-- Daftar permintaan data belum selesai (hanya admin & tu) -->
                 <?php if ($canNotifPermintaanData && !empty($notifDetailList)): ?>
-                <p style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin:0 0 10px;">Permintaan Data Belum Selesai</p>
+                <p style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin:0 0 10px;">Tindak Lanjut Permintaan Data</p>
                 <div style="display:flex; flex-direction:column; gap:8px;">
                     <?php foreach ($notifDetailList as $nd): ?>
                     <div style="background:#fef2f2; border-radius:8px; padding:10px 14px; font-size:13px;">
@@ -630,6 +732,38 @@ include __DIR__ . '/../../includes/header.php';
                     </div>
                     <?php endforeach; ?>
                 </div>
+                <?php endif; ?>
+
+                <?php if (!empty($publicationNotifications)): ?>
+                <p style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin:18px 0 10px;">Publikasi</p>
+                <ul class="dbh-notif-list" style="margin-bottom:18px;">
+                    <?php foreach ($publicationNotifications as $notif): ?>
+                    <li class="dbh-notif-item <?php echo htmlspecialchars($notif['type'], ENT_QUOTES, 'UTF-8'); ?>">
+                        <span class="dbh-notif-dot"></span>
+                        <div class="dbh-notif-body">
+                            <p><?php echo $notif['text']; ?></p>
+                            <span><?php echo htmlspecialchars($notif['sub'], ENT_QUOTES, 'UTF-8'); ?></span>
+                        </div>
+                        <span class="dbh-notif-icon"><?php echo $notif['icon']; ?></span>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php endif; ?>
+
+                <?php if (!empty($activityNotifications)): ?>
+                <p style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin:18px 0 10px;">Log Aktivitas</p>
+                <ul class="dbh-notif-list" style="margin-bottom:18px;">
+                    <?php foreach ($activityNotifications as $notif): ?>
+                    <li class="dbh-notif-item <?php echo htmlspecialchars($notif['type'], ENT_QUOTES, 'UTF-8'); ?>">
+                        <span class="dbh-notif-dot"></span>
+                        <div class="dbh-notif-body">
+                            <p><?php echo $notif['text']; ?></p>
+                            <span><?php echo $notif['sub']; ?></span>
+                        </div>
+                        <span class="dbh-notif-icon"><?php echo $notif['icon']; ?></span>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
                 <?php endif; ?>
 
                 <?php if (empty($notifications) && (empty($notifDetailList) || !$canNotifPermintaanData)): ?>
@@ -942,7 +1076,7 @@ include __DIR__ . '/../../includes/header.php';
                                         <span class="dbh-sched-name"><?php echo htmlspecialchars('Buletin Bulanan', ENT_QUOTES, 'UTF-8'); ?></span>
                                         <svg class="dbh-sched-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                                     </a>
-                                    <div class="dbh-sched-desc">Penambahan / publikasi buletin bulanan</div>
+                                    <div class="dbh-sched-desc">Penambahan publikasi buletin bulanan</div>
                                 </div>
                             </div>
                         </td>
@@ -966,6 +1100,96 @@ include __DIR__ . '/../../includes/header.php';
             </table>
         </div>
     </div><!-- /.dbh-sched-card -->
+    <?php endif; ?>
+
+    <?php if (in_array($role, ['admin', 'tu'], true)): ?>
+    <section class="dbh-request-queue">
+        <div class="dbh-request-queue-header">
+            <div class="dbh-request-queue-title">
+                <span class="dbh-request-queue-title-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l4 4v14H4V3h4Z"/><path d="M8 3v5h8V3"/><path d="M8 13h8M8 17h5"/></svg>
+                </span>
+                <h3>Antrean Permintaan Data</h3>
+                <p>Permintaan belum selesai, dari yang paling lama menunggu.</p>
+            </div>
+            <a class="dbh-request-queue-manage" href="<?php echo BASE_PATH; ?>/dashboard/permintaan-data">Kelola Permintaan</a>
+        </div>
+
+        <?php if ($requestQueue): ?>
+            <?php
+            $queueStart = $queueOffset + 1;
+            $queueEnd = $queueOffset + count($requestQueue);
+            $visibleQueuePages = [1];
+            for ($pageNumber = max(2, $queuePage - 2); $pageNumber <= min($queueTotalPages - 1, $queuePage + 2); $pageNumber++) {
+                $visibleQueuePages[] = $pageNumber;
+            }
+            if ($queueTotalPages > 1) {
+                $visibleQueuePages[] = $queueTotalPages;
+            }
+            $visibleQueuePages = array_values(array_unique($visibleQueuePages));
+            ?>
+            <?php if ($statNotif > $queuePerPage): ?>
+                <p class="dbh-request-queue-note">
+                    Menampilkan <?php echo number_format($queueStart); ?>–<?php echo number_format($queueEnd); ?> dari <?php echo number_format($statNotif); ?> permintaan tertua.
+                </p>
+            <?php endif; ?>
+            <div class="dbh-request-queue-list">
+                <?php foreach ($requestQueue as $queueIndex => $request): ?>
+                    <?php
+                    $requestId = (int) ($request['id'] ?? 0);
+                    $requestTicket = (string) ($request['nomor_tiket'] ?? '');
+                    $requestDate = strtotime((string) ($request['created_at'] ?? ''));
+                    $requestLink = BASE_PATH . '/dashboard/permintaan-data?open_id=' . $requestId . '#modal-edit-' . $requestId;
+                    ?>
+                    <a class="dbh-request-queue-item" href="<?php echo htmlspecialchars($requestLink, ENT_QUOTES, 'UTF-8'); ?>">
+                        <span class="dbh-request-queue-index"><?php echo str_pad((string) ($queueOffset + $queueIndex + 1), 2, '0', STR_PAD_LEFT); ?></span>
+                        <span class="dbh-request-queue-item-main">
+                            <strong><?php echo htmlspecialchars((string) ($request['nama_lengkap'] ?? 'Pemohon'), ENT_QUOTES, 'UTF-8'); ?></strong>
+                            <span>
+                                <?php echo htmlspecialchars($requestTicket !== '' ? $requestTicket : 'Tiket #' . $requestId, ENT_QUOTES, 'UTF-8'); ?>
+                                <?php if (!empty($request['instansi'])): ?>
+                                    · <?php echo htmlspecialchars((string) $request['instansi'], ENT_QUOTES, 'UTF-8'); ?>
+                                <?php endif; ?>
+                            </span>
+                        </span>
+                        <span class="dbh-request-queue-item-meta">
+                            <span class="dbh-request-queue-status"><?php echo htmlspecialchars((string) ($request['status_permintaan'] ?? 'Diterima'), ENT_QUOTES, 'UTF-8'); ?></span>
+                            <time datetime="<?php echo $requestDate ? htmlspecialchars(date('c', $requestDate), ENT_QUOTES, 'UTF-8') : ''; ?>">
+                                <?php echo $requestDate ? htmlspecialchars(date('d M Y · H:i', $requestDate) . ' WIB', ENT_QUOTES, 'UTF-8') : '-'; ?>
+                            </time>
+                        </span>
+                        <span class="dbh-request-queue-action">Respons status <span aria-hidden="true">&rarr;</span></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+            <?php if ($queueTotalPages > 1): ?>
+                <nav class="dbh-request-queue-pagination" aria-label="Halaman antrean permintaan data">
+                    <?php if ($queuePage > 1): ?>
+                        <a class="dbh-request-queue-page-control" href="<?php echo BASE_PATH; ?>/dashboard?page=<?php echo $queuePage - 1; ?>" aria-label="Halaman sebelumnya">&larr; Sebelumnya</a>
+                    <?php endif; ?>
+                    <div class="dbh-request-queue-page-numbers">
+                        <?php $previousQueuePage = 0; ?>
+                        <?php foreach ($visibleQueuePages as $pageNumber): ?>
+                            <?php if ($previousQueuePage > 0 && $pageNumber > $previousQueuePage + 1): ?>
+                                <span class="dbh-request-queue-page-ellipsis" aria-hidden="true">&hellip;</span>
+                            <?php endif; ?>
+                            <a class="dbh-request-queue-page-number<?php echo $pageNumber === $queuePage ? ' is-active' : ''; ?>"
+                               href="<?php echo BASE_PATH; ?>/dashboard?page=<?php echo $pageNumber; ?>"
+                               <?php echo $pageNumber === $queuePage ? 'aria-current="page"' : ''; ?>>
+                                <?php echo $pageNumber; ?>
+                            </a>
+                            <?php $previousQueuePage = $pageNumber; ?>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if ($queuePage < $queueTotalPages): ?>
+                        <a class="dbh-request-queue-page-control" href="<?php echo BASE_PATH; ?>/dashboard?page=<?php echo $queuePage + 1; ?>" aria-label="Halaman berikutnya">Berikutnya &rarr;</a>
+                    <?php endif; ?>
+                </nav>
+            <?php endif; ?>
+        <?php else: ?>
+            <div class="dbh-request-queue-empty">Tidak ada permintaan data yang menunggu tindak lanjut.</div>
+        <?php endif; ?>
+    </section>
     <?php endif; ?>
 
     <!-- ==========================================

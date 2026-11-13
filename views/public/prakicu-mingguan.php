@@ -60,6 +60,7 @@ function ensurePrakicuMingguanTable(mysqli $koneksi): void
             deskripsi TEXT NOT NULL,
             tanggal_berlaku DATE NULL,
             tanggal_berakhir DATE NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'draft',
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
@@ -80,12 +81,20 @@ function ensurePrakicuMingguanTable(mysqli $koneksi): void
     if ($checkBerakhir instanceof mysqli_result) {
         $checkBerakhir->free();
     }
+
+    $checkStatus = $koneksi->query("SHOW COLUMNS FROM prakicu_mingguan LIKE 'status'");
+    if ($checkStatus instanceof mysqli_result && $checkStatus->num_rows === 0) {
+        $koneksi->query("ALTER TABLE prakicu_mingguan ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'draft'");
+    }
+    if ($checkStatus instanceof mysqli_result) {
+        $checkStatus->free();
+    }
 }
 
 ensurePrakicuMingguanTable($koneksi);
 
 $items = [];
-$resItems = $koneksi->query("SELECT * FROM prakicu_mingguan ORDER BY id DESC");
+$resItems = $koneksi->query("SELECT * FROM prakicu_mingguan WHERE status = 'publish' ORDER BY id DESC");
 if ($resItems instanceof mysqli_result) {
     while ($row = $resItems->fetch_assoc()) {
         $items[] = $row;

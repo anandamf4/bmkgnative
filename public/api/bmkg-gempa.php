@@ -12,11 +12,12 @@ date_default_timezone_set('Asia/Jakarta');
 |--------------------------------------------------------------------------
 */
 
-$BMKG_URL = 'https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json';
+$BMKG_URL = 'https://api.bmkg.go.id/gempabumi-terkini';
 $SHAKMAP_BASE = 'https://static.bmkg.go.id/';
+$BMKG_API_KEY = trim(getenv('BMKG_API_KEY') ?: ($_SERVER['BMKG_API_KEY'] ?? ''));
 
 $CACHE_DIR = __DIR__ . '/../cache/gempa/';
-$CACHE_FILE = $CACHE_DIR . 'autogempa.json';
+$CACHE_FILE = $CACHE_DIR . 'autogempa-api-v2.json';
 $CACHE_EXPIRED = 300;
 
 if (!is_dir($CACHE_DIR)) {
@@ -68,7 +69,7 @@ function saveCache(string $cacheFile, array $data): void
     );
 }
 
-function requestBMKG(string $url): array
+function requestBMKG(string $url, string $apiKey): array
 {
     $curl = curl_init();
 
@@ -79,7 +80,10 @@ function requestBMKG(string $url): array
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_HTTPHEADER     => ['Accept: application/json']
+        CURLOPT_HTTPHEADER     => [
+            'Accept: application/json',
+            'X-API-KEY: ' . $apiKey
+        ]
     ]);
 
     $response = curl_exec($curl);
@@ -97,26 +101,26 @@ function requestBMKG(string $url): array
 
 function normalizeGempa(array $raw, string $shakemapBase): array|null
 {
-    $gempa = $raw['Infogempa']['gempa'] ?? null;
+    $gempa = $raw['info'] ?? null;
 
     if (!is_array($gempa)) {
         return null;
     }
 
-    $shakemapFile = trim((string) ($gempa['Shakemap'] ?? ''));
+    $shakemapFile = trim((string) ($gempa['shakemap'] ?? ''));
 
     return [
-        'tanggal'       => (string) ($gempa['Tanggal'] ?? ''),
-        'jam'           => (string) ($gempa['Jam'] ?? ''),
-        'datetime'      => (string) ($gempa['DateTime'] ?? ''),
-        'coordinates'   => (string) ($gempa['Coordinates'] ?? ''),
-        'lintang'       => (string) ($gempa['Lintang'] ?? ''),
-        'bujur'         => (string) ($gempa['Bujur'] ?? ''),
-        'magnitude'     => (string) ($gempa['Magnitude'] ?? ''),
-        'kedalaman'     => (string) ($gempa['Kedalaman'] ?? ''),
-        'wilayah'       => (string) ($gempa['Wilayah'] ?? ''),
-        'potensi'       => (string) ($gempa['Potensi'] ?? ''),
-        'dirasakan'     => (string) ($gempa['Dirasakan'] ?? ''),
+        'tanggal'       => (string) ($gempa['date'] ?? ''),
+        'jam'           => (string) ($gempa['time'] ?? ''),
+        'datetime'      => (string) ($raw['sent'] ?? ''),
+        'coordinates'   => (string) ($gempa['point']['coordinates'] ?? ''),
+        'lintang'       => (string) ($gempa['latitude'] ?? ''),
+        'bujur'         => (string) ($gempa['longitude'] ?? ''),
+        'magnitude'     => (string) ($gempa['magnitude'] ?? ''),
+        'kedalaman'     => (string) ($gempa['depth'] ?? ''),
+        'wilayah'       => (string) ($gempa['area'] ?? ''),
+        'potensi'       => (string) ($gempa['potential'] ?? ''),
+        'dirasakan'     => (string) ($gempa['felt'] ?? ''),
         'shakemap_file' => $shakemapFile,
         'shakemap_url'  => $shakemapFile !== ''
             ? $shakemapBase . $shakemapFile
@@ -134,7 +138,11 @@ if ($cached !== false) {
     ]);
 }
 
-$request = requestBMKG($BMKG_URL);
+if ($BMKG_API_KEY === '') {
+    responseJson(false, 'API key BMKG belum dikonfigurasi.', null, 500);
+}
+
+$request = requestBMKG($BMKG_URL, $BMKG_API_KEY);
 
 if ($request['error'] !== '') {
     responseJson(false, 'Gagal koneksi ke server BMKG.', [

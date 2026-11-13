@@ -26,7 +26,7 @@ if (!isset($_SESSION['user_id'])) {
 
 $role = $_SESSION['role'] ?? 'tu';
 $canViewBeritaChart   = in_array($role, ['admin', 'publikasi'], true);
-$canViewKegiatanChart = in_array($role, ['admin', 'tu'], true);
+$canViewKegiatanChart = in_array($role, ['admin', 'publikasi'], true);
 
 if (!$canViewBeritaChart && !$canViewKegiatanChart) {
     http_response_code(403);
