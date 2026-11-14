@@ -1,0 +1,767 @@
+RENCANA REVISI DAN PENGUJIAN KEAMANAN WEBSITE - FOKUS LOCALHOST
+Panduan kerja bertahap untuk dilanjutkan oleh AI/pengembang lain
+
+Tanggal revisi: 12 November 2026
+Repository: anandamf4/bmkgnative
+Lokasi kerja saat dokumen dibuat: C:\laragon\www\bmkgnative
+Laporan acuan: CSIRT2026 - 92 - Laporan ITSA - Web Stamet Sarmi.docx.pdf
+
+======================================================================
+1. ARAH DAN BATAS PEKERJAAN
+======================================================================
+
+Fokus dokumen ini adalah revisi source code dan pengujian yang dapat
+dilakukan pada localhost/Laragon. Urusan yang membutuhkan BMKG, pemilik
+layanan, pengelola hosting, Cloudflare, domain publik, atau izin pentest
+tidak termasuk tahapan kerja saat ini.
+
+Yang termasuk:
+- membaca dan memperbaiki source aplikasi lokal;
+- menjalankan PHP lint, test aplikasi, dan pemeriksaan di browser lokal;
+- memakai database lokal yang terisolasi untuk test;
+- memeriksa endpoint dan file website lokal yang memang berada dalam
+  kewenangan developer;
+- mencatat hasil yang benar-benar sudah diuji.
+
+Yang belum termasuk dan jangan diklaim selesai dari localhost:
+- port scan, pentest, atau pemindaian domain/IP BMKG;
+- verifikasi konfigurasi firewall, port hosting, HTTPS/TLS, Cloudflare,
+  WAF, load balancer, EDR, backup server, atau header yang disetel proxy;
+- penghapusan/retensi data produksi;
+- persetujuan layanan PTSP, kebijakan perlindungan data, domain, maupun
+  deployment ke server BMKG.
+
+Gunakan daftar ini satu tahap demi satu tahap. Jangan mengimplementasikan
+semua tahap sekaligus tanpa arahan pengguna. Setelah satu tahap selesai,
+jalankan tesnya, tulis checkpoint, lalu lanjutkan hanya dengan persetujuan
+pengguna atau instruksi yang jelas.
+
+PENTING UNTUK AI/PENGEMBANG BERIKUTNYA:
+1. Sebelum bekerja, baca dokumen ini, periksa git status, dan baca ulang
+   file yang relevan di repository. Jangan percaya bahwa kode masih sama.
+2. Repository pernah memiliki perubahan lokal pada sejumlah file.
+   Pertahankan perubahan yang sudah ada; jangan reset, checkout, hapus,
+   atau timpa pekerjaan orang lain.
+3. Jangan pernah menguji migrasi, reset akun, atau penghapusan file pada
+   database produksi. Buat salinan/database uji lokal yang terpisah.
+4. Jangan menaruh API key, password, token, data pribadi, atau dokumen
+   identitas ke dalam TXT, output terminal, test fixture, commit, atau
+   laporan. Jika menemukan secret di source, cukup sebut nama file dan
+   bahwa ada secret; jangan kutip nilainya.
+5. Tidak ada tahap yang boleh dianggap selesai hanya karena kodenya
+   terlihat benar. Selesaikan kriteria tes dan catat hasil aktual.
+6. Jangan membuat perubahan deployment/server sebagai pengganti tes
+   localhost. Catat hal yang memang tidak dapat diverifikasi secara lokal.
+7. Jika tindakan dapat menghapus data atau mematikan layanan penting,
+   berhenti sebelum tindakan destruktif. Gunakan backup/snapshot lokal
+   dan tanyakan pengguna bila keputusan perilaku belum jelas.
+
+Status tahap:
+[ ] Belum dikerjakan
+[~] Sedang dikerjakan
+[x] Selesai dan sudah diverifikasi di localhost
+[!] Terhambat / butuh keputusan atau prasyarat
+
+======================================================================
+2. KONTEKS DARI LAPORAN ITSA DAN REPOSITORY
+======================================================================
+
+Laporan ITSA menyebut tidak menemukan kerentanan yang dapat dieksploitasi
+dan memberi tingkat "Low Risk". Laporan juga merekomendasikan formulir
+PTSP lokal dihapus/dinonaktifkan atau diarahkan ke PTSP BMKG terpusat,
+karena formulir memproses data pribadi.
+
+Laporan menyebut port 80, 443, 8080, dan 8443 terbuka; mengingatkan
+tentang HTTP dan layanan HTTP-proxy; serta mencantumkan pemeriksaan Nmap,
+WAF, load balancer, vulnerability scanning, directory listing, dan static
+code analysis. Jadwal yang terbaca tidak menunjukkan pelaksanaan
+dirsearch maupun static code analysis. Laporan dilakukan 27 Juli 2026 dan
+menyatakan berlaku sampai 27 Agustus 2026.
+
+Target pada PDF adalah website Stamet Sarmi. Repository yang diperiksa
+memuat identitas Jambi/Stasiun Sultan Thaha. Karena itu PDF hanya dipakai
+sebagai daftar perhatian, bukan bukti bahwa website lokal ini sudah diuji
+atau identik dengan target laporan.
+
+Observasi awal dari source (wajib diverifikasi ulang sebelum mengubah):
+
+- config/koneksi.php membuat tabel pada saat runtime, menyimpan konfigurasi
+  DB localhost/root/password kosong, dan memiliki mekanisme seed akun
+  bawaan serta TRUNCATE TABLE users berdasarkan jumlah/komposisi akun.
+- .htaccess memiliki konfigurasi API sebagai SetEnv. Anggap secret yang
+  pernah disimpan dalam source/history perlu ditangani/dirotasi; jangan
+  mencatat nilainya.
+- views/public/permintaan-data.php menerima nama, alamat, kontak, KTP dan
+  dokumen lain. Sebagian dokumen ditulis ke public/assets/uploads/
+  permintaan-data. KTP ditulis ke storage/permintaan-data-ktp, yang
+  memiliki .htaccess berisi "Require all denied".
+- includes/csrf.php menyediakan token acak dan pemeriksaan hash_equals.
+- views/auth/login.php memakai password_verify dan prepared statement.
+- Logout, manajemen sesi, role check per endpoint, akses file upload,
+  header HTTP, serta konfigurasi aktual Laragon perlu diuji; ketiadaan
+  pengaturan di source tidak membuktikan pengaturan server tidak ada.
+
+======================================================================
+3. CHECKPOINT PROGRES SAAT DOKUMEN DIREVISI
+======================================================================
+
+Tahap 0 - membaca laporan dan menyusun rencana:
+[x] Selesai. Ini hanya analisis awal, bukan implementasi atau audit penuh.
+
+Tahap 1 - baseline localhost:
+[x] Baseline localhost selesai. Database uji kosong terpisah sudah dibuat
+    dan diverifikasi melalui MySQL CLI. Detail keadaan saat baseline ada
+    di bawah; hasil setelah implementasi dicatat pada checkpoint Tahap 2.
+Tahap 2 - seed akun, migrasi, dan DB lokal:
+[x] Perbaikan diuji dahulu pada salinan bmkgnative-test dan database uji
+    terisolasi, lalu diterapkan ke source bmkgnative. Database aplikasi
+    bmkgnative dan bmkgnative_test tidak dimigrasikan atau diubah
+    jumlah akun/role-nya.
+Tahap 3 - secret dan konfigurasi lokal:
+[x] Key hardcoded sudah dihapus, key baru sudah diterima Apache lokal, dan
+    tiga endpoint terdampak telah diverifikasi sukses. Jangan menaruh key
+    ke source atau Git.
+Tahap 4 - permintaan data/PTSP dan data pribadi:
+[ ] Belum dimulai.
+Tahap 5 - upload/download:
+[ ] Belum dimulai.
+Tahap 6 - login/session/CSRF/otorisasi:
+[ ] Belum dimulai.
+Tahap 7 - input, output, SQL, dan error:
+[ ] Belum dimulai.
+Tahap 8 - regresi dan review keamanan localhost:
+[ ] Belum dimulai.
+
+Perbaikan source berdasarkan daftar baru ini: Tahap 2 sudah diterapkan.
+Tahap berikutnya yang direkomendasikan: Tahap 3.
+
+HASIL BASELINE TAHAP 1 (12 November 2026):
+
+- Localhost tersedia di http://localhost/bmkgnative/ melalui Apache
+  Laragon. HTTP GET menghasilkan:
+  - /: 200
+  - /auth/login: 200, halaman form login tampil
+  - /prakicu-mingguan: 200
+  - /dashboard: 200, tetapi tanpa sesi login yang diuji kontennya
+    menampilkan form login; akses dashboard tidak diuji sebagai user
+    terautentikasi.
+  - /permintaan-data: 200 dan form upload KTP tampil.
+  - /not-found-baseline-check: 404.
+- Runtime lokal yang terdeteksi: PHP CLI 8.3.30, Apache 2.4.66,
+  MySQL 8.4.3 pada port lokal 3306. Proses Apache dan MySQL berjalan.
+  Ekstensi PHP mysqli, pdo_mysql, dan fileinfo tersedia. Nginx terpasang,
+  tetapi listener HTTP lokal yang merespons adalah Apache.
+- Database yang dipakai source saat baseline: bmkgnative, berisi
+  25 tabel. Pemeriksaan baca-saja hanya mengambil agregat role: total
+  4 akun, masing-masing satu role admin, tu, publikasi, dan forecaster.
+  Username dan hash password tidak dibaca/dicatat. created_at semua akun
+  adalah 2026-07-01 22:40:37. Karena tidak ada snapshot pra-pengujian,
+  kondisi akun sebelum GET awal tidak dapat dibuktikan secara pasti.
+- Database lokal baru bmkgnative_security_test berhasil dibuat kosong
+  dengan utf8mb4 dan diverifikasi lewat koneksi eksplisit MySQL CLI:
+  database yang tersambung adalah bmkgnative_security_test, jumlah tabel
+  0. Tidak ada schema/migrasi/seed yang dijalankan pada database ini.
+- PENTING: config/koneksi.php masih menggunakan nama database bmkgnative.
+  Membuat database uji saja tidak mengalihkan aplikasi. Pada Tahap 2,
+  ubah konfigurasi secara terkontrol lalu verifikasi DATABASE() dari
+  koneksi aplikasi sebelum menjalankan migrasi atau aksi yang mengubah
+  data. Jangan uji terhadap bmkgnative.
+- PHP lint baseline lulus untuk config/koneksi.php,
+  views/auth/login.php, views/public/permintaan-data.php,
+  includes/csrf.php, dan public/index.php. Tidak ada perubahan pada file
+  PHP dalam Tahap 1.
+- Pencarian nama file tidak menemukan test suite milik aplikasi.
+  File PHPUnit yang terlihat berada di vendor/dependensi, bukan bukti
+  adanya test suite proyek.
+- Git status sebelum pembaruan checkpoint menunjukkan 50 file modified,
+  6 file deleted, dan 111 item untracked. Di antaranya .gitignore
+  terhapus dan terdapat perubahan/deletion pada aset, cache, source,
+  uploads, serta storage lokal. Daftar status lengkap harus dicek lagi
+  sebelum tiap tahap. Jangan reset, restore, hapus, atau gunakan git add
+  -A; dokumen ini sendiri juga merupakan file baru/untracked.
+- Command uji rute hanya GET; tidak ada POST form, upload, migrasi,
+  seed, TRUNCATE, atau perubahan schema yang dijalankan.
+
+HASIL TAHAP 2 (13 November 2026):
+
+- Perubahan dicoba dahulu pada source salinan C:\laragon\www\bmkgnative-test,
+  yang memakai database bmkgnative_test. Database tersebut diperiksa
+  baca-saja sebelum/sesudah GET /auth/login: jumlah tetap 4 akun, masing-
+  masing satu admin, tu, publikasi, dan forecaster.
+- Sesudah uji salinan, perbaikan yang sama diterapkan ke source utama
+  C:\laragon\www\bmkgnative. Konfigurasi fallback nama database berbeda
+  sesuai salinan: bmkgnative_test pada salinan dan bmkgnative pada utama.
+- config/koneksi.php di kedua source tidak lagi membuat/mengubah tabel
+  users, mengubah role otomatis, menjalankan TRUNCATE, atau membuat
+  empat akun dan password bawaan pada setiap request.
+- Konfigurasi koneksi menerima BMKG_DB_HOST, BMKG_DB_USER,
+  BMKG_DB_PASSWORD, dan BMKG_DB_NAME. Untuk APP_ENV selain "local",
+  semua nilai tersebut wajib disediakan; bila tidak, aplikasi berhenti
+  dengan respons generik HTTP 500. Untuk menjaga kompatibilitas Laragon,
+  fallback localhost/root/password kosong masih tersedia hanya pada mode
+  APP_ENV=local. Ini khusus pengembangan lokal, bukan konfigurasi hosting.
+- database/users.sql adalah DDL eksplisit untuk membuat schema users;
+  menjalankannya tidak membuat akun.
+- database/create-initial-admin.php hanya dapat dijalankan dari CLI,
+  memerlukan BMKG_ALLOW_INITIAL_ADMIN_SETUP=1 dan kredensial awal melalui
+  environment, mewajibkan BMKG_INITIAL_ADMIN_DATABASE cocok dengan
+  database yang tersambung, membatasi password minimal 16 karakter,
+  menyimpan hash password, dan menolak pembuatan akun bila tabel users
+  tidak kosong. Tidak ada password akun bawaan di source.
+- Database disposable bmkgnative_security_test digunakan untuk tes.
+  Pada awal tes database ini kosong. Setelah itu hanya dibuat schema
+  users, satu akun admin sintetis untuk pengujian login, dan tabel minimal
+  pendukung halaman login. Akun uji tersebut bukan akun aplikasi
+  bmkgnative maupun bmkgnative_test.
+- Database disposable bmkgnative_phase2_admin_test digunakan untuk
+  verifikasi tambahan: target database yang tidak cocok ditolak tanpa
+  insert; target yang cocok membuat tepat satu admin hash; setup ulang
+  ditolak dan data tetap utuh.
+- Tes pada database uji: include koneksi sebelum schema users dibuat
+  tidak membuat tabel; users.sql membuat schema dan dapat dijalankan
+  ulang tanpa menghapus akun; setup awal menghasilkan tepat satu admin;
+  password hash lolos password_verify; percobaan setup kedua ditolak dan
+  jumlah akun tetap; login sintetis yang salah ditolak dengan pesan
+  generik; login sintetis yang benar menghasilkan redirect ke dashboard.
+- GET /auth/login pada salinan test dan aplikasi utama sama-sama
+  menghasilkan HTTP 200. Agregat akun pada bmkgnative_test dan bmkgnative
+  tetap masing-masing 4 akun (1 per role) sebelum dan sesudah pemeriksaan.
+  Tidak ada login POST atau mutasi dijalankan terhadap kedua database itu.
+- Koneksi database yang gagal diuji melalui server PHP lokal dan memberi
+  HTTP 500 dengan body generik "Database connection unavailable." Mode
+  non-local tanpa konfigurasi database juga ditolak dengan body generik.
+- PHP lint lulus untuk config/koneksi.php, database/create-initial-admin.php,
+  views/auth/login.php, pada source utama dan file PHP yang berubah pada
+  salinan test. Test suite proyek tidak ditemukan.
+- Server PHP sementara dihentikan setelah pengujian. MySQL Laragon yang
+  dinyalakan untuk tes dihentikan setelah semua verifikasi tahap ini
+  selesai.
+- Pekerjaan belum mencakup rotasi API key, perubahan password akun yang
+  sudah ada, user DB non-root khusus, migrasi tabel lain, atau konfigurasi
+  server produksi. Jangan menyimpulkan hal-hal tersebut sudah aman.
+- Hash/password akun lama pada bmkgnative dan bmkgnative_test tidak
+  diperiksa atau diubah. Karena akun dibuat sebelum revisi seed, status
+  apakah kredensialnya masih sama dengan kredensial lama tidak diketahui.
+  Jangan expose login ke jaringan; rencanakan penggantian password akun
+  yang sah melalui prosedur administrator sebelum penggunaan bersama.
+
+PEMBARUAN SALINAN LOCALHOST (13 November 2026):
+
+- Folder C:\laragon\www\bmkgnative-test yang lama sudah dimirror ulang
+  dari working tree C:\laragon\www\bmkgnative terkini, termasuk perubahan
+  lokal dan file untracked yang ada pada saat penyalinan.
+- .git tidak disalin, agar salinan uji tidak memakai metadata repository
+  Git yang sama. Tidak ada git reset/checkout pada repository utama.
+- Verifikasi SHA-256 dan daftar file setelah mirror: 1117 file pada
+  source dan target; missing=0, extra=0, content_mismatch=0.
+- Database MySQL bmkgnative_test tidak diubah oleh penyalinan folder.
+  Jangan menganggap file di folder salinan sama dengan schema/data DB;
+  konfigurasi aplikasi dan database perlu diverifikasi sebelum tes.
+- Target salinan berisi file/cache/upload lokal yang sama dengan working
+  tree saat disalin; gunakan data sintetis untuk pengujian dan jangan
+  commit atau mengirim data pribadi/rahasia.
+
+======================================================================
+4. TAHAPAN REVISI DAN PENGUJIAN LOCALHOST
+======================================================================
+
+TAHAP 1 - SIAPKAN DAN CATAT BASELINE LOCALHOST
+Prioritas: wajib sebelum mengubah kode
+Status: [x] Baseline selesai; aplikasi belum diarahkan ke DB uji untuk
+tes mutasi. Pengalihan dan verifikasi koneksi aplikasi adalah prasyarat
+Tahap 2.
+
+Tujuan:
+Mengetahui keadaan aplikasi lokal saat ini dan mencegah tes mengubah data
+asli/local yang sedang dipakai.
+
+Langkah:
+1. Jalankan git status --short; catat file yang sudah berubah. Jangan
+   memulihkan atau menghapus perubahan yang tidak dibuat dalam tahap ini.
+2. Pastikan Laragon Apache/Nginx, PHP, dan MySQL/MariaDB yang digunakan.
+   Catat versi aktual tanpa memasukkan password atau secret.
+3. Pastikan document root dan base URL lokal. Verifikasi halaman utama,
+   login, beberapa halaman publik, dashboard, dan halaman 404.
+4. Temukan database yang sedang dipakai aplikasi. Jangan menjalankan
+   TRUNCATE, seed ulang, ALTER, atau tes mutasi terhadap satu-satunya
+   salinan database yang berisi data penting.
+5. Buat database/snapshot lokal khusus pengujian. Buktikan koneksi test
+   menunjuk database tersebut sebelum menjalankan perubahan skema.
+6. Catat baseline fungsional: apa yang terbuka tanpa login, halaman mana
+   yang butuh login, role yang tersedia, formulir publik, unggahan,
+   unduhan, API lokal yang digunakan.
+7. Jalankan PHP lint pada file yang nanti disentuh; bila belum ada test
+   suite, catat bahwa test suite belum ditemukan, bukan mengklaim lulus.
+
+Pemeriksaan:
+- Website lokal dapat dibuka dan tidak ada error yang menghalangi.
+- Aplikasi diarahkan ke database uji sebelum tes mutasi.
+- Status Git sebelum perubahan tercatat.
+- Versi PHP/web server dan cara menjalankan lokal tercatat.
+
+Kriteria selesai:
+Ada catatan baseline yang cukup untuk membandingkan hasil sesudah revisi,
+dan database uji sudah terpisah dari data lokal penting.
+
+
+TAHAP 2 - AMANKAN INISIALISASI USERS, SEED, DAN AKSES DATABASE LOKAL
+Prioritas: kritis
+Status: [x] Selesai untuk inisialisasi users dan uji koneksi lokal.
+Lihat hasil tahap di bagian checkpoint; akun/database aplikasi asli tidak
+dimigrasikan atau dihapus. Password akun yang sudah ada belum dirotasi;
+risiko tersebut tetap terbuka.
+
+File awal untuk diperiksa:
+- config/koneksi.php
+- views/auth/login.php
+- skrip SQL/migrasi/seed lain yang membuat tabel users
+
+Masalah awal:
+config/koneksi.php membuat/menyesuaikan schema dan seed akun bawaan saat
+request; jika jumlah/komposisi akun tidak sesuai, ia dapat menjalankan
+TRUNCATE TABLE users. Koneksi gagal juga sebelumnya menampilkan detail
+error koneksi ke browser.
+
+Perbaikan yang diterapkan:
+1. Hapus seluruh operasi users DDL/UPDATE/ALTER/seed dari
+   config/koneksi.php; request biasa tidak mengubah akun.
+2. Pisahkan schema users ke database/users.sql. Ini hanya membuat tabel,
+   tidak menambahkan password atau akun bawaan.
+3. Tambahkan database/create-initial-admin.php sebagai setup CLI sekali
+   jalan: eksplisit opt-in, target database harus dicocokkan secara
+   eksplisit, hanya jika users kosong, password minimal 16 karakter dari
+   environment, password disimpan menggunakan password_hash.
+4. Tambahkan konfigurasi environment BMKG_DB_HOST, BMKG_DB_USER,
+   BMKG_DB_PASSWORD, BMKG_DB_NAME. Untuk APP_ENV selain local, seluruh
+   konfigurasi wajib ada. Fallback root/no-password dipertahankan hanya
+   untuk kompatibilitas localhost Laragon saat APP_ENV=local; jangan
+   gunakan fallback tersebut pada hosting.
+5. Kegagalan koneksi/konfigurasi dicatat ke error log server dan browser
+   hanya menerima respons generik. password_verify dan prepared statement
+   yang sudah ada tetap dipertahankan.
+
+Tes lokal pada DB uji:
+- Koneksi aplikasi ke DB kosong tidak membuat tabel users.
+- users.sql membuat tabel, dan pengulangan DDL tidak menghapus akun.
+- Setup awal membuat satu admin sintetis; password_verify berhasil.
+- Setup kedua pada users yang sudah berisi akun gagal tanpa menghapusnya.
+- Login salah ditolak dengan pesan generik; login benar diarahkan ke
+  dashboard pada server PHP lokal.
+- GET halaman login pada salinan bmkgnative-test dan aplikasi utama
+  tidak mengubah jumlah/role akun pada database masing-masing.
+- Koneksi DB hilang atau konfigurasi APP_ENV non-local tidak lengkap
+  menghasilkan HTTP 500 generik, tanpa detail koneksi di body.
+
+Kriteria selesai:
+Tidak ada seed akun bawaan atau penghapusan users otomatis pada request;
+schema dan bootstrap eksplisit diuji pada DB disposable; login lokal tetap
+berfungsi. Database bmkgnative dan bmkgnative_test tidak dimigrasikan atau
+diubah jumlah akunnya.
+
+
+TAHAP 3 - RAPikan SECRET DAN KONFIGURASI YANG DAPAT DIUJI LOKAL
+Prioritas: kritis
+Status: [x] Selesai untuk konfigurasi lokal dan verifikasi endpoint
+
+File awal:
+- .htaccess
+- config/koneksi.php
+- public/api/*.php yang membaca API key
+- .gitignore dan contoh konfigurasi lokal (jika diperlukan)
+
+Langkah:
+1. Periksa file source dan konfigurasi lokal untuk secret. Jangan salin
+   nilainya ke terminal, laporan, test, atau dokumen.
+2. Pindahkan nilai runtime ke environment/config lokal yang dikecualikan
+   dari Git. Berikan contoh konfigurasi hanya dengan placeholder kosong.
+3. Pastikan semua pemanggil API membaca satu cara konfigurasi yang
+   konsisten, tanpa fallback secret yang ditulis langsung di PHP.
+4. Pastikan secret hanya digunakan di server-side dan tidak dikirim pada
+   HTML, JavaScript, response API, pesan error, atau log.
+5. Pastikan aplikasi menampilkan respons aman yang sesuai bila secret
+   lokal tidak tersedia. Catat bahwa kunci eksternal yang pernah berada
+   di source perlu rotasi oleh pemilik kunci; rotasi aktual di layanan
+   eksternal bukan tes localhost.
+6. Periksa aturan ignore Git dan lakukan pemeriksaan nama file/status,
+   tanpa menampilkan isi secret.
+
+Tes lokal:
+- Aplikasi/API yang membutuhkan secret gagal dengan pesan aman saat
+  secret tidak disetel, bukan memakai fallback hardcoded.
+- Dengan dummy/test key lokal yang tidak sensitif, kode membaca
+  konfigurasi sesuai kontrak tanpa memanggil layanan eksternal yang tidak
+  diperlukan.
+- Pencarian source tidak menemukan literal secret yang aktif.
+- git status tidak menunjukkan file konfigurasi lokal berisi rahasia
+  siap ikut ter-commit.
+
+Kriteria selesai:
+Konfigurasi lokal dapat direproduksi tanpa secret dalam source; kebutuhan
+rotasi kunci asli dicatat sebagai risiko luar-scope, tanpa menunggu
+koordinasi tersebut untuk melanjutkan tahap lokal lain.
+
+Catatan pelaksanaan Tahap 3 (14 November 2026):
+
+- Dihapus konfigurasi SetEnv berisi API key dari .htaccess. Aturan rewrite
+  yang sudah ada tetap dipertahankan.
+- Endpoint BMKG yang memakai key membaca BMKG_API_KEY atau
+  BMKG_PM25_API_KEY dari environment server; tidak ditambahkan fallback key
+  hardcoded.
+- Lima endpoint (bandara, gempa, nowcast, PM2.5, dan present-weather) diuji
+  pada salinan sementara dengan cache kosong dan environment key kosong.
+  Semuanya memberi HTTP 500 dengan JSON error aman. Pengujian ini tidak
+  memanggil layanan eksternal dan tidak membaca/menulis cache aplikasi.
+- Dengan dummy key yang tidak sensitif, kelima endpoint pada salinan tes
+  berhasil membaca environment dan mencapai stub sebelum request jaringan;
+  tidak ada layanan eksternal yang dipanggil.
+- PHP lint lulus untuk file konfigurasi database dan lima endpoint tersebut.
+- Pencarian nilai key yang sebelumnya berada di .htaccess tidak menemukan
+  nilainya lagi di working tree saat ini. Jangan mencatat atau menyalin nilai
+  key ke laporan atau terminal.
+- Key tersebut pernah tersimpan dalam riwayat Git. Menghapusnya dari working
+  tree tidak mencabut key dari layanan BMKG atau menghapusnya dari riwayat.
+  Pemilik key harus meminta rotasi/pencabutan dan hanya memasang key baru
+  melalui environment server setelah rotasi.
+- Saat pertama diuji setelah key disetel, environment Apache belum menerima
+  key dan endpoint masih mengembalikan error aman. Setelah Laragon/Apache
+  dimulai ulang, endpoint memperoleh konfigurasi yang diperlukan.
+- .gitignore semula terhapus pada working tree. Atas persetujuan pengguna,
+  file dibuat kembali dengan mempertahankan aturan vendor/ dan menambahkan
+  ignore untuk .env, .env.*, serta config/api-keys.local.php; .env.example
+  tetap dapat dilacak. Tidak ada file konfigurasi secret lokal yang dibuat.
+- Aplikasi membaca key dari environment server. Jangan menaruh key dalam
+  .env atau file PHP lokal di repository; aturan ignore mencegah file tersebut
+  ikut ter-stage secara tidak sengaja.
+- Perubahan Tahap 3 disiapkan untuk commit/push pada branch ignore setelah
+  menyelaraskan commit remote yang menghapus .htaccess.
+- Tindak lanjut 14 November 2026: setelah key dihapus tanpa konfigurasi
+  pengganti, request localhost ke bmkg-bandara.php, bmkg-nowcast.php, dan
+  bmkg-gempa.php menghasilkan HTTP 500 dengan pesan bahwa BMKG_API_KEY belum
+  dikonfigurasi. Variabel itu tidak tersedia di environment process, user,
+  maupun machine Windows saat diperiksa.
+- Pemeriksaan lanjutan setelah pengguna memasang key hasil rotasi: variabel
+  BMKG_API_KEY kini ada pada Windows User scope, tetapi tidak ada pada process
+  PowerShell dan request Apache masih membalas HTTP 500 dengan pesan key
+  belum dikonfigurasi. Key tidak ditampilkan atau dibaca ulang. Tutup Laragon
+  sepenuhnya lalu jalankan ulang agar proses Apache mewarisi environment
+  terbaru; bila masih gagal, periksa akun Windows yang menjalankan Apache.
+- Verifikasi setelah pengguna menjalankan ulang Laragon (14 November 2026):
+  bmkg-bandara.php?icao=WIJJ, bmkg-nowcast.php, dan bmkg-gempa.php semuanya
+  mengembalikan HTTP 200 dengan status=true dari localhost. Nilai key tidak
+  dibaca atau ditampilkan saat verifikasi.
+- Cache bandara, gempa, dan nowcast yang ada berumur lebih dari TTL 300 detik.
+  Karena itu API tidak mengembalikan cache lama dan halaman menampilkan
+  keadaan gagal muat. Ini perilaku yang dipilih agar data lama tidak disajikan
+  sebagai informasi terkini, terutama untuk peringatan cuaca dan gempa.
+- File halaman tidak perlu diubah untuk mengatasi akar masalah. Jangan
+  memulihkan key lama ke .htaccess atau mengirim key melalui chat. Key lama
+  pernah masuk riwayat Git; pastikan key itu telah dicabut oleh penerbit.
+
+
+TAHAP 4 - TINJAU DAN KURANGI PERMUKAAN FORM PERMINTAAN DATA/PTSP
+Prioritas: tinggi, sesuai rekomendasi utama laporan
+Status: [ ] Belum dikerjakan
+
+File/area awal:
+- public/index.php (route /permintaan-data)
+- views/public/permintaan-data.php
+- views/dashboard/permintaan-data.php
+- includes/header.php (tautan/menu)
+- includes/permintaan-data-ticket-security.php
+- exports/pdf/permintaan_data/
+- tabel/database dan file lokal yang dibuat fitur tersebut
+
+Tujuan lokal:
+Menghasilkan perubahan yang dapat diperiksa dan diuji di localhost,
+dengan menjadikan rekomendasi PDF untuk menghilangkan/mengalihkan formulir
+PTSP lokal sebagai acuan kerja. Jangan menghubungi pihak luar sebagai
+prasyarat tahap ini.
+
+Langkah:
+1. Telusuri route, semua method/action POST, menu, cek tiket, upload,
+   dashboard admin, ekspor PDF, API, dan tabel yang hanya dibutuhkan
+   fitur permintaan data.
+2. Pastikan apakah fitur lokal tersebut memang form yang dimaksud
+   laporan. Catat hubungan/ketidakpastian dalam checkpoint sebelum
+   perubahan perilaku besar.
+3. Rancang perubahan lokal agar form tidak lagi menerima/menyimpan data
+   baru bila fitur itu memang form PTSP yang dimaksud. Jangan sekadar
+   menyembunyikan menu sementara POST route tetap aktif.
+4. Nonaktifkan juga action POST, upload, cek tiket, dan endpoint terkait
+   yang tidak lagi diperlukan; route lama harus memberikan halaman/status
+   nonaktif yang jelas dan tidak melakukan mutasi DB.
+5. Jangan menghapus tabel, unggahan, tiket, atau data lokal lama secara
+   otomatis. Pertahankan untuk test/backup dan catat sebagai data yang
+   perlu kebijakan retensi sebelum penghapusan permanen.
+6. Tinjau tautan di dashboard dan ekspor agar tidak mengarah ke fitur
+   yang sudah dinonaktifkan atau mengekspos dokumen lama.
+7. Bila hubungan fitur ini dengan PTSP tidak jelas dari source, jangan
+   menghapus fitur lain yang mungkin tidak terkait. Pisahkan temuan
+   menjadi "pasti terkait", "dugaan", dan "belum dibuktikan".
+
+Tes lokal:
+- Form yang dinonaktifkan tidak tampil pada navigasi/form publik.
+- GET route lama tidak menampilkan form pengumpulan data.
+- POST langsung ke route lama tidak membuat tiket, file, atau row baru.
+- Aksi terkait pada dashboard tidak lagi dapat mengakses/mengubah data
+  melalui route yang dinonaktifkan.
+- Halaman publik lain dan navigasi tidak rusak.
+- Data lama tidak terhapus oleh revisi.
+
+Kriteria selesai:
+Permukaan penerimaan data terkait benar-benar nonaktif di aplikasi lokal,
+bukan hanya tersembunyi, atau alasan tidak mengubah fitur sudah dicatat
+karena keterkaitannya belum terbukti. Tidak ada data lama yang terhapus.
+
+
+TAHAP 5 - AMANKAN PENYIMPANAN DAN AKSES FILE
+Prioritas: tinggi
+Status: [ ] Belum dikerjakan
+
+File awal:
+- views/public/permintaan-data.php
+- views/dashboard/permintaan-data.php
+- public/assets/uploads/permintaan-data/
+- storage/permintaan-data-ktp/
+- konfigurasi .htaccess lokal
+
+Langkah:
+1. Buat inventaris lokal setiap jenis upload: penerima, format, ukuran,
+   folder penyimpanan, pembaca/download, ekspor, dan aksi hapus.
+2. Untuk file privat yang masih diperlukan, simpan di luar webroot.
+   Jangan mengandalkan URL sulit ditebak sebagai kontrol akses.
+3. Pastikan KTP tetap berada di lokasi privat. Uji apakah file tidak
+   dapat diminta langsung lewat URL; catat bahwa aturan .htaccess hanya
+   berlaku jika Apache mengaktifkannya.
+4. Ganti link langsung ke dokumen privat dengan handler server-side yang
+   memeriksa autentikasi, role, dan hak akses ke record sebelum
+   mengirimkan file.
+5. Periksa unggahan satu per satu. Gunakan allowlist ekstensi, verifikasi
+   MIME berbasis isi (Fileinfo), batas ukuran server-side, nama file acak
+   dari server, penanganan upload error, dan larangan eksekusi script.
+   Validasi atribut accept pada browser tidak cukup.
+6. Khusus tipe dokumen yang belum diverifikasi isinya, jangan menyebut
+   aman hanya berdasarkan ekstensi.
+7. Periksa file proposal yang terlihat menerima ekstensi Word/gambar;
+   pastikan validasi MIME/isi sepadan dengan daftar tipe yang didukung.
+8. Buat test upload hanya dengan file sintetis/tidak berisi data pribadi.
+   Jangan mengunggah KTP asli untuk pengujian.
+9. Pastikan hapus file, ekspor, bulk delete, dan error saat simpan DB
+   tidak menyebabkan file privat tertinggal atau menjadi publik.
+
+Tes lokal:
+- Request anonim ke file privat ditolak.
+- User tanpa role yang sesuai tidak dapat melihat atau mengunduh file.
+- Upload valid pada format yang memang didukung berhasil.
+- Ekstensi/MIME tidak cocok, ukuran berlebih, upload error, dan nama
+  berbahaya ditolak.
+- File upload tidak dieksekusi dan folder upload tidak menampilkan daftar.
+- Link dashboard, pratinjau, ekspor, dan penghapusan mengikuti otorisasi.
+
+Kriteria selesai:
+Semua file sensitif yang masih digunakan tidak dapat diakses anonim;
+validasi upload diuji; skenario test tidak memakai data pribadi asli.
+
+
+TAHAP 6 - PERKUAT LOGIN, SESSION, CSRF, DAN PEMERIKSAAN ROLE
+Prioritas: tinggi
+Status: [ ] Belum dikerjakan
+
+File awal:
+- views/auth/login.php
+- views/auth/logout.php
+- includes/csrf.php
+- public/index.php
+- views/dashboard/*.php
+- includes/header.php dan semua endpoint mutasi/API dashboard
+
+Langkah:
+1. Buat daftar route dashboard dan action yang mengubah data. Periksa
+   guard autentikasi dan role di server-side untuk setiap request.
+2. Jangan menganggap menu yang disembunyikan di header sebagai
+   authorization.
+3. Tambahkan session_regenerate_id(true) setelah login sukses dan setelah
+   perubahan hak akses yang relevan.
+4. Atur cookie sesi Secure untuk HTTPS, HttpOnly, SameSite sesuai
+   kebutuhan aplikasi, strict mode, dan timeout. Untuk localhost HTTP,
+   jangan membuat cookie Secure sehingga aplikasi tak bisa diuji; bedakan
+   konfigurasi lokal dengan konfigurasi HTTPS.
+5. Ubah logout menjadi POST dengan CSRF jika saat ini GET/link, lalu
+   invalidasi data sesi dan cookie secara tepat.
+6. Audit seluruh form mutasi agar csrf_field() dan verify_csrf_token()
+   dipakai pada sisi yang benar. Pertahankan helper yang sudah ada.
+7. Periksa login gagal, perubahan role, semua CRUD dashboard, upload,
+   ekspor, dan endpoint data agar tidak dapat dipanggil tanpa izin.
+8. Jangan menambah lockout yang mudah digunakan untuk memblokir akun
+   pengguna sah; jika menambah rate limit lokal, uji perilakunya.
+
+Tes lokal:
+- Session ID berganti setelah login.
+- Cookie sesi memiliki atribut yang diharapkan untuk konfigurasi lokal
+  yang dipakai; catat perbedaan mode HTTP lokal dan HTTPS produksi.
+- Logout mengakhiri sesi dan GET tidak melakukan logout jika endpoint
+  sudah diubah menjadi POST.
+- POST tanpa token CSRF ditolak sebelum mutasi.
+- Request anonim dan setiap role yang tidak sesuai ditolak untuk
+  endpoint langsung, bukan hanya menu.
+- Login salah tetap menghasilkan pesan generik.
+
+Kriteria selesai:
+Otorisasi/CSRF dites pada endpoint; perubahan sesi/logout tidak merusak
+alur login/dashboard yang sah.
+
+
+TAHAP 7 - VALIDASI INPUT, OUTPUT, SQL, DAN PENANGANAN ERROR
+Prioritas: tinggi
+Status: [ ] Belum dikerjakan
+
+Area awal:
+- route publik dan dashboard yang menerima input;
+- API publik/dashboard;
+- query SQL dinamis, filter, pencarian, export;
+- render konten yang dimasukkan pengguna/editor.
+
+Langkah:
+1. Audit field GET/POST/FILES dan validasi di server-side, khususnya tipe
+   data, panjang maksimum, nilai enum/role/status, tanggal, email, dan
+   angka/ID.
+2. Pastikan nilai input yang masuk ke SQL memakai prepared statement.
+   Identifier/urutan kolom yang dinamis harus berasal dari allowlist,
+   bukan langsung dari input.
+3. Pertahankan escaping output sesuai konteks HTML/atribut/URL/JavaScript.
+   Periksa setiap konten yang berasal dari pengguna atau database.
+4. Jangan mengubah teks aman menjadi HTML mentah. Hindari mengandalkan
+   filter browser sebagai perlindungan XSS.
+5. Pastikan URL yang ditampilkan/diikuti hanya skema dan host yang sesuai
+   bila nilainya dapat berasal dari input pengguna.
+6. Pastikan error DB/PHP/API tidak membocorkan query, path lokal,
+   kredensial, stack trace, atau data pribadi ke respons browser.
+7. Verifikasi logging tidak menulis password, token CSRF, KTP, dokumen,
+   secret, atau seluruh isi request.
+
+Tes lokal:
+- Input kosong, terlalu panjang, tipe salah, ID tidak valid, dan nilai
+  di luar allowlist ditolak tanpa crash atau perubahan data.
+- Data teks biasa ditampilkan dengan benar.
+- Input HTML/script sintetis ditampilkan sebagai teks atau ditolak,
+  tidak dieksekusi sebagai markup aktif.
+- Kegagalan DB menampilkan respons aman dan dicatat tanpa rahasia.
+- Fitur filter/urut/ekspor yang sah tetap berjalan.
+
+Kriteria selesai:
+Input/SQL/output/error yang diperiksa memiliki validasi dan escaping
+berdasarkan konteks, serta test negatif dan regresi dijalankan.
+
+
+TAHAP 8 - REGRESI DAN PEMERIKSAAN KEAMANAN DI LOCALHOST
+Prioritas: wajib sebelum menutup pekerjaan lokal
+Status: [ ] Belum dikerjakan
+
+Langkah:
+1. Jalankan PHP lint pada semua file PHP yang berubah. Catat perintah dan
+   hasil aktual.
+2. Jalankan test suite yang tersedia. Jika tidak ada, buat/ikuti test
+   manual terarah dan sebutkan keterbatasannya.
+3. Uji browser lokal: halaman utama, route publik, login/logout, role
+   dashboard, route yang dinonaktifkan (bila tahap 4 dilakukan), upload,
+   download, API, dan 404.
+4. Uji hak akses negatif menggunakan akun test lokal; jangan menggunakan
+   akun/credential production.
+5. Uji URL langsung untuk source/config/database/storage/backup dan
+   dokumen upload lokal. Pastikan tidak ada directory listing.
+6. Periksa response lokal untuk error detail/secret. Gunakan data
+   sintetis; hindari data pribadi.
+7. Tinjau git diff dan git status. Pastikan hanya perubahan yang
+   diperlukan, tidak ada secret, dump DB, upload, log, atau file test
+   berisi data sensitif.
+8. Jalankan regresi ulang setelah memperbaiki kegagalan tes.
+9. Catat hasil lulus/gagal per skenario, bukan hanya "aman".
+
+Daftar uji minimum:
+[ ] PHP lint file berubah.
+[ ] Halaman utama dan navigasi dasar.
+[ ] Login benar, login salah, logout.
+[ ] Akses anonim dan akses antar-role.
+[ ] Token CSRF hilang pada aksi mutasi.
+[ ] Route/form permintaan data sesuai status tahap 4.
+[ ] Upload valid, ekstensi palsu, MIME salah, dan ukuran berlebih.
+[ ] Download privat tanpa login dan tanpa role berhak.
+[ ] Akses langsung ke source/config/storage/backup dan directory listing.
+[ ] Input teks/HTML/ID tidak valid dan error DB aman.
+[ ] Tidak ada secret/data pribadi di diff, log, atau fixture.
+[ ] git status/diff tidak menghapus perubahan yang sudah ada.
+
+Kriteria selesai:
+Semua skenario yang relevan sudah dijalankan dan dicatat; kegagalan yang
+diketahui diperbaiki atau diberi status terhambat dengan alasannya.
+
+======================================================================
+5. HAL YANG TIDAK DAPAT DINYATAKAN SELESAI DARI LOCALHOST
+======================================================================
+
+Setelah tahap 1-8, hasilnya hanya membuktikan source dan konfigurasi
+localhost yang benar-benar diuji. Itu tidak membuktikan:
+
+- port publik 80/443/8080/8443 pada server BMKG tertutup/aman;
+- HTTPS/TLS, sertifikat, HSTS, firewall, WAF, Cloudflare atau load
+  balancer produksi benar;
+- file dan source terlindungi di webserver produksi;
+- API key sudah dirotasi pada layanan eksternal;
+- hasil laporan ITSA terbaru berlaku untuk domain hosting yang akan
+  diajukan;
+- kepatuhan proses PTSP/retensi data sudah disetujui pemilik layanan.
+
+Catat poin-poin ini sebagai "belum diuji di localhost/di luar cakupan
+lokal". Jangan menunda perbaikan kode yang dapat dilakukan lokal hanya
+karena verifikasi hosting belum tersedia.
+
+======================================================================
+6. FORMAT CHECKPOINT SETELAH SATU TAHAP
+======================================================================
+
+Tahap terakhir:
+Status: [x] Selesai / [!] Terhambat
+Tanggal:
+
+Ringkasan perubahan:
+- ...
+
+File yang diubah:
+- ...
+
+Tes localhost yang benar-benar dijalankan:
+- Perintah atau skenario:
+- Hasil aktual:
+
+Kondisi database:
+- Nama database test (jangan tulis password):
+- Backup/snapshot dibuat: ya/tidak/tidak diperlukan
+- Ada data yang dihapus: tidak (default) / jelaskan dengan aman
+
+Risiko/kegagalan yang tersisa:
+- ...
+
+Tahap berikutnya yang direkomendasikan:
+- Tahap __
+
+Catatan bagi AI berikutnya:
+- ...
+
+Jangan menandai [x] bila hanya membaca source, mengusulkan perubahan,
+atau mengedit tanpa tes yang sesuai. Jika tes tidak bisa dijalankan,
+gunakan [!] atau jelaskan jelas bahwa tahap belum terverifikasi.
+
+======================================================================
+7. CATATAN PRIVASI
+======================================================================
+
+- Jangan menaruh API key/password/token ke dalam checkpoint.
+- Jangan memakai KTP, alamat, nomor telepon, atau data permohonan nyata
+  sebagai fixture pengujian.
+- Jangan mengunggah source privat, laporan ITSA, secret, backup, atau
+  data pengguna ke layanan AI/pihak ketiga tanpa persetujuan dan dasar
+  yang sesuai.
+- Dokumen ini adalah rencana kerja lokal, bukan sertifikasi keamanan,
+  hasil pentest, atau persetujuan go-live.
+
+AKHIR DOKUMEN

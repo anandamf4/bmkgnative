@@ -5,8 +5,3 @@
     RewriteCond %{REQUEST_URI} !^/public/
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
-
-<IfModule mod_env.c>
-    SetEnv BMKG_API_KEY "xhjz9VaaNBGRpXyvdioHs1o7"
-    SetEnv BMKG_PM25_API_KEY "xhjz9VaaNBGRpXyvdioHs1o7"
-</IfModule>
