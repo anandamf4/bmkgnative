@@ -1,0 +1,400 @@
+CHECKLIST PERSIAPAN SEBELUM HOSTING KE DOMAIN BMKG
+Dibuat: 30 November 2026
+Proyek: Website BMKG Jambi (bmkgnative)
+
+TUJUAN DOKUMEN
+Dokumen ini adalah checklist koordinasi, konfigurasi, migrasi, pengujian,
+dan persetujuan sebelum aplikasi dipasang pada hosting/domain BMKG.
+Dokumen ini bukan bukti bahwa hosting sudah aman atau sudah disetujui.
+Jangan mengisi rahasia (password, API key, token, private key) di dokumen ini.
+Simpan bukti konfigurasi pada tempat yang ditentukan BMKG, bukan di repository.
+
+Arti status:
+[ ] Belum dikerjakan
+[~] Sedang dikerjakan
+[x] Selesai dan ada bukti
+[!] Terhambat / menunggu keputusan
+
+Kolom PIC dan bukti dapat diisi oleh tim aplikasi/hosting BMKG:
+PIC:
+Tanggal:
+Bukti/tiket persetujuan:
+
+======================================================================
+0. KONDISI PROYEK YANG WAJIB DIKETAHUI
+======================================================================
+
+- Tahap 8 regresi keamanan localhost telah ditandai selesai. Itu hanya
+  membuktikan skenario lokal yang dicatat; bukan audit server produksi.
+- Tahap 4 hardening alur permintaan data masih berstatus [~] pada
+  RENCANA-PERBAIKAN-KEAMANAN.txt. Periksa dan tuntaskan cakupan terkait
+  sebelum menetapkan aplikasi siap produksi.
+- Nilai APP_ENV selain "local" mewajibkan BMKG_DB_HOST, BMKG_DB_USER,
+  BMKG_DB_PASSWORD, dan BMKG_DB_NAME. Pastikan proses web production benar-benar
+  menerima variabel tersebut. Jangan mengandalkan nilai default Laragon.
+- Kode saat ini memiliki beberapa CREATE TABLE IF NOT EXISTS yang dijalankan
+  saat route/fitur diakses (termasuk activity_log dan beberapa fitur publik).
+  Inventarisasi dan pindahkan pembuatan/perubahan schema ke prosedur migrasi
+  terkontrol sebelum memberikan hak minimum pada akun aplikasi production.
+- BMKG_API_KEY pernah tercatat dalam riwayat Git menurut catatan proyek.
+  Menghapus key dari file terbaru tidak cukup: pemilik API harus mengonfirmasi
+  pencabutan/rotasi key lama dan menerbitkan key baru untuk production.
+- Domain, server, proxy, TLS, firewall, database production, dan hasil ITSA
+  terbaru untuk target hosting belum diverifikasi melalui pekerjaan localhost.
+
+GO/NO-GO AWAL:
+[ ] Semua butir penghambat di atas memiliki PIC dan rencana penyelesaian.
+[ ] Tidak ada deployment ke domain publik hanya karena aplikasi berjalan
+    pada Laragon atau lolos tes localhost.
+
+======================================================================
+1. PERSETUJUAN, KEPEMILIKAN, DAN RUANG LINGKUP
+======================================================================
+
+[ ] Dapatkan persetujuan tertulis pemilik layanan/unit BMKG Jambi untuk
+    hosting, penggunaan domain/subdomain, pemrosesan data, dan jadwal go-live.
+[ ] Konfirmasi PIC dari pemilik aplikasi, tim server/web, DNS/domain, database,
+    keamanan informasi/CSIRT, dan helpdesk/operasional.
+[ ] Konfirmasi nama domain/subdomain resmi, pemilik DNS, zona DNS, alamat IP
+    atau target CNAME, virtual host, serta proses permintaan perubahan DNS.
+[ ] Pastikan persetujuan penggunaan nama/identitas/logo BMKG dan konten website.
+[ ] Dapatkan standar keamanan, baseline konfigurasi, kebijakan perubahan,
+    standar akun, retensi log, backup, klasifikasi data, dan prosedur insiden
+    yang berlaku pada hosting BMKG.
+[ ] Konfirmasi apakah scan kerentanan/penetration test wajib dilakukan,
+    oleh siapa, kapan, dengan tools/range apa, dan siapa yang menyetujui hasil.
+[ ] Untuk pengujian aktif, minta scope, IP sumber, waktu, batas request,
+    akun uji, aturan penghentian, dan kontak darurat secara tertulis.
+[ ] Tetapkan kriteria penerimaan, daftar risiko yang diterima, pemilik risiko,
+    serta pihak yang berwenang memberikan GO/NO-GO.
+
+Informasi yang perlu diminta dari tim hosting (isi berdasarkan jawaban resmi):
+- Sistem operasi dan versi:
+- Web server: Apache / Nginx / lainnya; versi:
+- PHP dan SAPI (mod_php / PHP-FPM / lainnya):
+- Versi database dan lokasi layanan:
+- Cara pengelolaan secret/environment:
+- Reverse proxy/load balancer/WAF yang digunakan:
+- Document root yang dapat ditetapkan:
+- Jalur deployment dan rollback:
+- Jendela perubahan dan kontak on-call:
+
+======================================================================
+2. KESIAPAN APLIKASI DAN ARTEFAK RELEASE
+======================================================================
+
+[ ] Tentukan branch/tag/commit release yang disetujui; catat hash commit dan
+    checksum artefak deployment. Jangan deploy working copy yang tidak diketahui.
+[ ] Tinjau perubahan lokal dan status Git. Pastikan tidak memasukkan file uji,
+    database dump, cache, log, file upload lokal, laporan internal, credential,
+    router/test runner sementara, atau file pribadi.
+[ ] Periksa seluruh riwayat Git dan artefak lama untuk secret. Koordinasikan
+    pencabutan/rotasi jika pernah terekspos; jangan hanya menghapus baris dari
+    versi terbaru. Jangan menaruh secret baru di Git.
+[ ] Buat artefak bersih dari source release yang disetujui. Jangan menyalin
+    folder .git, database development, akun uji, atau file lokal Laragon.
+[ ] Periksa composer.json dan composer.lock. Gunakan dependency yang terkunci,
+    audit lisensi/kerentanan package, dan instal dependency production tanpa
+    development dependency sesuai prosedur BMKG.
+[ ] Pastikan versi PHP production sesuai dengan versi yang benar-benar diuji
+    dan kompatibel dengan source serta Dompdf. Catat seluruh extension wajib
+    berdasarkan penggunaan aplikasi (minimal verifikasi mysqli, curl, fileinfo,
+    mbstring, openssl, dom, gd, iconv, json, dan zlib bila digunakan).
+[ ] Jalankan PHP lint, pemeriksaan JavaScript, pemeriksaan dependency, dan
+    regresi pada artefak release yang sama dengan yang akan dipasang.
+[ ] Pastikan tidak ada route debug, phpinfo, seed admin, test endpoint, atau
+    halaman diagnostik yang dapat diakses publik.
+[ ] Pastikan akun/skrip pembuatan admin awal tidak menjadi endpoint publik.
+    Gunakan proses bootstrap yang disetujui; hapus atau nonaktifkan akses
+    bootstrap setelah akun awal dibuat.
+
+======================================================================
+3. KONFIGURASI HOSTING DAN BATAS WEB ROOT
+======================================================================
+
+[ ] Arahkan DocumentRoot ke folder public/ aplikasi. Folder config/, database/,
+    includes/, views/, storage/, file .git, dan dependency internal harus berada
+    di luar web root atau ditolak oleh konfigurasi server.
+[ ] Jika hosting tidak dapat memakai public/ sebagai DocumentRoot, jangan
+    menganggap .htaccess saat ini cukup sebagai pengganti. Minta desain
+    virtual host/rewrite yang disetujui tim hosting sebelum lanjut.
+[ ] Aplikasi memakai public/.htaccess untuk rewrite dan Options -Indexes.
+    Pada Apache, pastikan mod_rewrite aktif dan AllowOverride mengizinkan
+    directive yang dibutuhkan. Uji konfigurasi aktual pada virtual host.
+[ ] Jika menggunakan Nginx atau server lain, .htaccess tidak berlaku. Minta
+    tim hosting menerjemahkan aturan rewrite, larangan listing, blok dotfiles,
+    proteksi config/database/source, dan blok direktori upload privat ke
+    konfigurasi native server, lalu uji dengan HTTP.
+[ ] Nonaktifkan directory listing pada seluruh lokasi, termasuk folder upload,
+    storage, cache, backup, log, dan folder sementara.
+[ ] Pastikan akses langsung ke .env, .git, file konfigurasi, SQL dump, source
+    PHP internal, composer files, log, backup, dan file rahasia ditolak.
+[ ] Konfirmasi file PHP dijalankan oleh PHP handler yang benar; file statis
+    diberi Content-Type yang benar dan file upload tidak dapat dieksekusi.
+[ ] Pastikan permission filesystem minimum: user web hanya dapat menulis ke
+    direktori yang memang diperlukan; source dan konfigurasi tidak writable
+    oleh proses web tanpa alasan dan persetujuan.
+[ ] Konfirmasi batas upload PHP/web server, timeout, memory limit, ukuran
+    request, kuota disk, serta proteksi malware sesuai kebutuhan aplikasi.
+[ ] Pastikan halaman error produksi tidak menampilkan stack trace, path lokal,
+    SQL, detail exception, secret, atau konfigurasi server.
+
+UJI WEB ROOT YANG WAJIB DIBUKTIKAN PADA HOSTING UJI:
+[ ] /config/..., /database/..., /includes/..., /views/..., /.git/... ditolak.
+[ ] File environment, SQL dump, log, backup, dan konfigurasi tidak terunduh.
+[ ] Folder upload/storage tidak menampilkan listing.
+[ ] URL file privat ditolak tanpa otorisasi; file PHP yang diunggah tidak
+    pernah dijalankan.
+[ ] Route yang sah tetap berjalan dan route tidak dikenal memberi 404 aman.
+
+======================================================================
+4. ENVIRONMENT, SECRET, DAN INTEGRASI API
+======================================================================
+
+[ ] Set APP_ENV=production pada proses web yang melayani domain.
+    Jangan biarkan APP_ENV kosong atau "local"; konfigurasi lokal dapat
+    menggunakan default Laragon/root yang tidak sesuai untuk production.
+[ ] Set BMKG_DB_HOST, BMKG_DB_USER, BMKG_DB_PASSWORD, dan BMKG_DB_NAME melalui
+    mekanisme secret/environment resmi BMKG. Jangan menyimpan password di
+    source, repository, URL, shell history, tiket publik, atau dokumen ini.
+[ ] Set BMKG_API_KEY melalui secret store/environment resmi. Key baru hanya
+    boleh diakses proses yang memerlukannya; uji endpoint tanpa mencetak key.
+[ ] Pemilik API mengonfirmasi key lama yang pernah masuk riwayat Git sudah
+    dicabut. Catat nomor tiket/persetujuan, bukan nilai key.
+[ ] Verifikasi environment melalui PHP SAPI/web worker (bukan hanya CLI).
+    Pastikan restart/reload service menerapkan secret dan aplikasi gagal
+    tertutup bila konfigurasi wajib tidak tersedia.
+[ ] Pastikan nilai secret tidak masuk response, access log, error log,
+    activity log, cache publik, screenshot, atau monitoring.
+[ ] Konfirmasi DNS, firewall, proxy, dan egress mengizinkan hanya koneksi
+    eksternal yang dibutuhkan (API BMKG, dan layanan lain yang disetujui).
+    Jangan mematikan validasi TLS untuk mengatasi masalah koneksi.
+[ ] Uji API cuaca, nowcast, gempa, bandara, dan endpoint lain yang dipakai:
+    sukses, key invalid/tidak ada, timeout, TLS gagal, dan upstream 5xx.
+    Pastikan respons aman dan cache tidak menyajikan data lama sebagai data
+    terkini tanpa penanda yang jelas.
+[ ] Catat pemilik endpoint, batas rate, timeout, kebijakan penggunaan key,
+    kebutuhan allowlist IP, serta prosedur rotasi key.
+
+======================================================================
+5. DATABASE, MIGRASI, DAN AKUN
+======================================================================
+
+[ ] Buat database production terpisah dari database development/test.
+    Database production tidak boleh menerima dump uji atau fixture sintetis.
+[ ] Pilih charset/collation yang kompatibel (aplikasi mengatur koneksi
+    utf8mb4); verifikasi versi MySQL/MariaDB dan SQL mode terhadap aplikasi.
+[ ] Tinjau schema, indeks, foreign key, ukuran tabel, encoding, dan migrasi
+    dengan pemilik database. Gunakan backup sebelum perubahan schema.
+[ ] Inventarisasi semua CREATE/ALTER/DROP TABLE yang dapat berjalan saat
+    request publik atau dashboard. Kode saat ini memiliki auto-create table
+    pada beberapa fitur; siapkan dan uji migrasi terkontrol terlebih dahulu.
+[ ] Jalankan migrasi menggunakan identitas deployment/migrasi sementara yang
+    disetujui. Setelah selesai, akun aplikasi runtime sebaiknya hanya menerima
+    hak minimum (mis. SELECT/INSERT/UPDATE/DELETE sesuai kebutuhan); jangan
+    memberi ALL PRIVILEGES atau hak DDL permanen tanpa persetujuan tertulis.
+[ ] Periksa apakah route publik dapat membuat schema atau mengubah data saat
+    GET. Jangan membuka route tersebut ke production sebelum efek sampingnya
+    dihilangkan atau dikendalikan.
+[ ] Buat akun database khusus aplikasi, password acak unik, host restriction,
+    dan koneksi jaringan privat. Database tidak boleh terbuka ke internet.
+[ ] Uji koneksi dari web worker production tanpa menampilkan credential.
+[ ] Tentukan proses pembuatan admin awal, verifikasi role, password policy,
+    MFA bila tersedia, nonaktifkan akun uji/default, dan rencana pemulihan
+    akses yang disetujui.
+[ ] Tetapkan backup database terenkripsi, jadwal, retensi, akses terbatas,
+    pemantauan kegagalan, dan uji pemulihan ke lingkungan terisolasi.
+[ ] Pastikan restore benar-benar diuji dan tidak menimpa data production.
+
+PENGHAMBAT PENTING:
+Jangan memberikan hak DDL ke akun aplikasi hanya untuk menghindari migrasi.
+Selesaikan inventarisasi auto-DDL dan strategi migrasi sebelum go-live.
+
+======================================================================
+6. DATA PRIBADI, UPLOAD, DAN PENYIMPANAN
+======================================================================
+
+[ ] Petakan setiap data yang disimpan, tujuan pengumpulan, klasifikasi,
+    pemilik, akses, masa retensi, penghapusan, dan dasar persetujuannya.
+[ ] Minta persetujuan petugas perlindungan data/pemilik layanan untuk
+    data identitas dan dokumen pemohon (termasuk KTP, proposal, surat,
+    dokumen pembayaran, dan hasil penelitian).
+[ ] Jangan menyalin uploads/, storage/, cache, atau dokumen dari komputer
+    localhost secara massal. Pilih hanya konten yang disetujui dan tentukan
+    apakah harus dimigrasikan, diarsipkan, atau tidak dibawa.
+[ ] Pisahkan file yang memang untuk publik dari file privat. File privat
+    sebaiknya disimpan di luar DocumentRoot dan hanya disajikan melalui route
+    dengan autentikasi/otorisasi; jangan mengandalkan nama file acak.
+[ ] Pastikan proteksi path privat yang diuji pada Apache diterapkan setara
+    pada server hosting, termasuk jika menggunakan Nginx/reverse proxy.
+[ ] Terapkan permission storage minimum, kuota, backup terenkripsi, retensi,
+    dan prosedur penghapusan yang dapat diaudit.
+[ ] Uji file upload valid, ekstensi palsu, MIME salah, ukuran di atas batas,
+    nama/path traversal, file berbahaya, file PHP/script, dan file kosong
+    menggunakan fixture sintetis pada staging.
+[ ] Pastikan file hasil upload tidak dieksekusi, tidak dapat diakses tanpa
+    hak, dan response download memakai Content-Type/Content-Disposition yang
+    tepat serta header proteksi.
+[ ] Tetapkan prosedur penanganan permintaan akses/penghapusan data dan
+    insiden kebocoran dokumen.
+
+======================================================================
+7. HTTPS, SESSION, HEADER, DAN AKUN WEB
+======================================================================
+
+[ ] TLS certificate untuk domain/subdomain diterbitkan oleh otoritas yang
+    disetujui BMKG; verifikasi chain, hostname, masa berlaku, renewal, dan
+    redirect HTTP ke HTTPS.
+[ ] Uji browser sesungguhnya bahwa cookie sesi memiliki Secure, HttpOnly,
+    SameSite yang sesuai; aplikasi mengatur Secure berdasarkan HTTPS atau
+    port 443 yang terlihat oleh PHP.
+[ ] Jika TLS berakhir di reverse proxy/load balancer, pastikan PHP mengetahui
+    request asli HTTPS melalui konfigurasi proxy tepercaya. Jangan mempercayai
+    X-Forwarded-Proto dari klien internet secara langsung; uji Secure cookie
+    melalui domain final.
+[ ] Pastikan session storage berada di lokasi privat, permission terbatas,
+    dan tidak dibagi antar aplikasi yang tidak terkait.
+[ ] Tinjau timeout sesi dan perilaku login/logout pada domain/subdomain final.
+[ ] Terapkan security headers sesuai standar BMKG (mis. nosniff, frame
+    protection/frame-ancestors, referrer policy, dan CSP bila kompatibel).
+    Uji CSP dalam mode report/staging dahulu agar fungsi sah tidak rusak.
+[ ] Aktifkan HSTS hanya setelah HTTPS dan seluruh subdomain terkait siap;
+    minta persetujuan tim domain sebelum memasang includeSubDomains/preload.
+[ ] Batasi akses admin sesuai role dan jaringan/kebijakan BMKG; gunakan MFA
+    bila tersedia. Hapus/nonaktifkan akun yang tidak diperlukan.
+[ ] Pastikan login salah, brute-force protection/rate limiting, pemulihan
+    password, perubahan role, dan logout diuji dengan akun sintetis.
+
+======================================================================
+8. LOG, MONITORING, BACKUP, DAN OPERASIONAL
+======================================================================
+
+[ ] Pastikan display_errors mati pada production; error dicatat ke lokasi
+    privat yang hanya dapat dibaca petugas berwenang.
+[ ] Tentukan retensi, rotasi, sinkronisasi waktu, backup log, alerting, dan
+    siapa yang meninjau error/auth/access log.
+[ ] Tinjau log untuk menghindari password, API key, token tiket, KTP, isi
+    upload, session ID, atau data pribadi.
+[ ] Siapkan health check yang tidak membocorkan versi, konfigurasi, atau
+    informasi internal; pisahkan endpoint monitoring dari endpoint publik.
+[ ] Tetapkan pemantauan disk, database, sertifikat TLS, kegagalan upstream API,
+    queue/cache bila ada, error rate, dan percobaan login mencurigakan.
+[ ] Buat runbook insiden: siapa dihubungi, cara membatasi akses, mencabut key,
+    memblokir akun, menjaga bukti, memulihkan backup, dan memberi notifikasi.
+[ ] Pastikan backup source/config/database/file memakai enkripsi dan kontrol
+    akses; backup tidak dapat diunduh melalui web.
+[ ] Uji restore backup secara berkala ke lingkungan terisolasi.
+[ ] Tentukan pemilik patch OS, web server, PHP, database, dependency Composer,
+    certificate, serta jadwal maintenance dan emergency patch.
+
+======================================================================
+9. STAGING, UAT, DAN UJI KEAMANAN SEBELUM PRODUCTION
+======================================================================
+
+[ ] Sediakan staging yang menyerupai versi server production, dengan domain
+    uji, konfigurasi TLS/proxy yang sama, database terpisah, dan data sintetis.
+[ ] Jangan memakai database production untuk uji mutasi, upload, migrasi,
+    brute force, load test, atau tes kegagalan.
+[ ] Jalankan lint, dependency audit, regresi fungsi, tes keamanan, serta
+    verifikasi konfigurasi pada artefak release yang sama dengan production.
+[ ] Uji halaman publik, menu, login/logout, role admin/operator/forecaster,
+    akses anonim, CSRF, session expiry, 404, API, dan respons error generik.
+[ ] Uji alur permintaan data end-to-end dengan data sintetis:
+    - PNBP tetap dapat diajukan tanpa proposal jika aturan aplikasi menyatakan
+      proposal opsional.
+    - Tarif nol rupiah/NL mengikuti persyaratan proposal yang disetujui dan
+      tidak tertukar dengan kategori PNBP.
+    - Kuesioner hanya menampilkan survei utama IKM yang ditetapkan.
+    - Status tiket, unggah bukti, akses dokumen, ekspor, dan otorisasi sesuai
+      peran dan status alur.
+[ ] Uji upload/download, akses langsung URL, file privat, file terlarang,
+    batas ukuran, MIME, ekstensi, permission, dan directory listing.
+[ ] Uji input invalid, SQL-shaped, HTML/script, batas panjang, ID tidak valid,
+    metode HTTP yang salah, dan kegagalan database/upstream.
+[ ] Uji API eksternal tanpa key, dengan key valid/invalid, timeout, TLS error,
+    rate limit, serta cache stale; jangan menampilkan secret.
+[ ] Minta security/ITSA melakukan pengujian hanya dalam scope dan jadwal yang
+    disetujui. Simpan laporan dan bukti pada repositori/tiket resmi BMKG.
+[ ] Perbaiki temuan sesuai prioritas; retest setiap temuan dan catat status.
+[ ] UAT oleh pemilik layanan memastikan fitur bisnis, konten, formulir,
+    aksesibilitas, dan data yang tampil benar.
+[ ] Pastikan tidak ada bug kritis/tinggi yang belum disetujui pemilik risiko.
+[ ] Catat pengecualian dan risiko residual beserta pemilik dan tanggal review.
+
+======================================================================
+10. RENCANA DEPLOYMENT, DNS, DAN ROLLBACK
+======================================================================
+
+[ ] Buat rencana perubahan/tiket deployment yang disetujui, PIC, waktu mulai,
+    durasi, kanal komunikasi, dan prosedur penghentian.
+[ ] Bekukan release dan cocokkan checksum artefak dengan hasil staging.
+[ ] Ambil backup konfigurasi, schema/data, dan file yang memang akan
+    dimigrasikan; enkripsi dan uji bahwa backup dapat dipulihkan.
+[ ] Siapkan database/schema melalui migrasi terkontrol sebelum menerima
+    traffic. Jangan jalankan skrip seed/test terhadap database production.
+[ ] Pasang release ke lokasi non-public, atur ownership/permission, lalu
+    aktifkan atomic release/symlink bila didukung hosting.
+[ ] Atur environment production melalui secret manager atau fasilitas resmi.
+    Jangan menulis nilai secret di command line, tiket, log, atau chat.
+[ ] Verifikasi DocumentRoot, rewrite, PHP handler, env pada web worker,
+    akses database, storage, TLS, header, log path, dan koneksi API sebelum
+    DNS diarahkan ke release baru.
+[ ] Tentukan kapan DNS diubah, siapa yang melakukannya, TTL, cache, dan rencana
+    jika propagasi atau sertifikat bermasalah.
+[ ] Jalankan smoke test terbatas setelah release aktif, dengan akun uji
+    khusus dan data yang disetujui.
+[ ] Tentukan kriteria rollback objektif (mis. error 5xx, login gagal,
+    kebocoran akses, data tidak konsisten), PIC pengambil keputusan, dan
+    estimasi waktu rollback.
+[ ] Pastikan rollback mencakup kode, konfigurasi, schema/data, dan file.
+    Jangan rollback schema tanpa rencana kompatibilitas/backup.
+[ ] Setelah go-live, pantau log/monitoring dan siapkan kontak on-call selama
+    periode stabilisasi yang disepakati.
+[ ] Hapus akun uji, file uji, secret sementara, dan akses deployment sementara
+    setelah acceptance; verifikasi hasil cleanup.
+
+======================================================================
+11. CHECKLIST GO/NO-GO
+======================================================================
+
+GO hanya jika seluruh butir berikut memiliki bukti dan persetujuan:
+
+[ ] Persetujuan pemilik layanan, domain, hosting, keamanan, dan pemrosesan data.
+[ ] Tahap 4 dan seluruh isu lokal yang relevan sudah dituntaskan atau risiko
+    sisanya diterima tertulis oleh pemilik risiko yang berwenang.
+[ ] Key lama yang pernah terekspos telah dicabut; key baru tersedia aman.
+[ ] APP_ENV=production dan seluruh konfigurasi wajib diterima oleh web worker.
+[ ] Strategi migrasi sudah mengatasi DDL saat request; akun runtime diberi hak
+    minimum dan tidak memakai root.
+[ ] DocumentRoot/aturan server, HTTPS, cookie Secure, storage privat,
+    permission, log, backup, dan firewall telah diuji pada hosting target.
+[ ] Migrasi/restore, UAT, regresi, dan security test staging lulus.
+[ ] Tidak ada temuan kritis/tinggi terbuka tanpa penerimaan risiko tertulis.
+[ ] Rencana deployment, rollback, monitoring, dan kontak insiden siap.
+[ ] Hasil uji, checksum release, persetujuan, dan bukti tersimpan pada sistem
+    resmi BMKG.
+
+Keputusan:
+[ ] GO
+[ ] NO-GO
+Pemberi persetujuan:
+Tanggal:
+Tiket/nomor perubahan:
+Risiko residual yang disetujui:
+
+======================================================================
+12. SERAH TERIMA DAN CATATAN UNTUK PETUGAS BERIKUTNYA
+======================================================================
+
+Sebelum melanjutkan, petugas/AI berikutnya harus:
+1. Membaca RENCANA-PERBAIKAN-KEAMANAN.txt untuk status dan bukti localhost.
+2. Tidak menganggap hasil localhost sebagai hasil pengujian hosting BMKG.
+3. Memastikan Tahap 4 [~] dan isu auto-DDL/key history ditinjau sebelum GO.
+4. Meminta spesifikasi hosting, keputusan domain, dan scope uji dari PIC BMKG;
+   jangan menebak nilai server, credential, DNS, atau kebijakan internal.
+5. Tidak melakukan scan aktif, perubahan DNS, migrasi production, atau tes
+   destruktif tanpa persetujuan dan rencana rollback yang jelas.
+6. Tidak memasukkan credential, data pribadi, backup, atau laporan internal
+   ke repository/chat yang tidak disetujui.
+
+Akhir dokumen.
