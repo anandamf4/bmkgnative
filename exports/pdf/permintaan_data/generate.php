@@ -9,13 +9,15 @@
  *   4. Output stream PDF langsung ke browser (download).
  *
  * Endpoint ini dipanggil melalui route /exports/pdf/permintaan-data
- * dengan parameter GET: ?tiket=BMKG-JMB-XXXXXX-XXXX
+ * dengan parameter GET: ?tiket=BMKG-JMB-DDMMYY-<4-20 karakter alfanumerik>
  *
  * JANGAN akses file ini secara langsung. Gunakan melalui router (public/index.php).
  */
 
 // ===== 1. Bootstrap: Autoload Composer & Koneksi DB =====
 $projectRoot = dirname(__DIR__, 3); // dari exports/pdf/permintaan_data → root project
+require_once $projectRoot . '/includes/runtime-errors.php';
+require_once $projectRoot . '/includes/session.php';
 
 // Load Composer autoload (untuk Dompdf)
 $autoloadPath = $projectRoot . '/vendor/autoload.php';
@@ -29,18 +31,13 @@ require_once $autoloadPath;
 require_once $projectRoot . '/config/koneksi.php';
 require_once $projectRoot . '/includes/permintaan-data-ticket-security.php';
 
-// Mulai session jika belum (untuk keamanan: pastikan user punya session valid)
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 use Dompdf\Dompdf;
 use Dompdf\Options;
 
 // ===== 2. Validasi Parameter =====
-$nomorTiket = isset($_GET['tiket']) ? trim((string) $_GET['tiket']) : '';
+$nomorTiket = normalizePermintaanTicketNumber((string) ($_GET['tiket'] ?? ''));
 
-if ($nomorTiket === '') {
+if ($nomorTiket === null) {
     http_response_code(400);
     die('Parameter tiket tidak valid.');
 }

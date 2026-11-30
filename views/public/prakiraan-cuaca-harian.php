@@ -120,7 +120,7 @@ $wilayahData = json_decode($wilayahJson ?: '[]', true) ?: [];
 <script>
     // Pastikan base path terdefinisi di JS untuk endpoint API jika dibutuhkan
     const BASE_PATH = <?= json_encode(BASE_PATH) ?>;
-    const WILAYAH_JAMBI = <?= json_encode($wilayahData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?>;
+    const WILAYAH_JAMBI = <?= json_encode($wilayahData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
 
 <script src="<?php echo BASE_PATH; ?>/assets/js/prakiraan-cuaca.js?v=<?= $versiJS ?>"></script>

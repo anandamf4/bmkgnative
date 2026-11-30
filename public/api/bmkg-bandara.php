@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../includes/runtime-errors.php';
+require_once __DIR__ . '/../../includes/request-validation.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 
@@ -20,7 +23,11 @@ date_default_timezone_set('Asia/Jakarta');
 
 $DEFAULT_ICAO = 'WIJJ'; // Sultan Thaha - Jambi
 
-$icao = strtoupper(trim($_GET['icao'] ?? $DEFAULT_ICAO));
+$icao = queryStringParam('icao', $DEFAULT_ICAO, 8);
+if ($icao === null) {
+    responseJsonBandara(false, 'Kode ICAO tidak valid.', null, 400);
+}
+$icao = strtoupper(trim($icao));
 
 /*
 |--------------------------------------------------------------------------
@@ -160,9 +167,11 @@ function requestBandaraBMKG(
 
         CURLOPT_CONNECTTIMEOUT => 10,
 
-        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_FOLLOWLOCATION => false,
 
-        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+
+        CURLOPT_SSL_VERIFYHOST => 2,
 
         CURLOPT_HTTPHEADER => [
             'Accept: application/json',
@@ -275,7 +284,7 @@ if (!empty($request['error'])) {
         'Gagal koneksi ke server BMKG.',
 
         [
-            'curl_error' => $request['error']
+            'source' => 'BMKG'
         ],
 
         500
@@ -299,9 +308,7 @@ if ($request['http_code'] !== 200) {
         'Server BMKG merespons error.',
 
         [
-            'http_code' => $request['http_code'],
-            'request_url' => $BMKG_BANDARA_URL,
-            'raw_response' => $request['response']
+            'http_code' => $request['http_code']
         ],
 
         500
@@ -329,9 +336,7 @@ if (!$data) {
 
         'Gagal membaca response JSON BMKG.',
 
-        [
-            'raw_response' => $request['response']
-        ],
+        null,
 
         500
 
@@ -369,8 +374,6 @@ responseJsonBandara(
         'cache_expired' => $CACHE_EXPIRED,
 
         'icao' => $icao,
-
-        'request_url' => $BMKG_BANDARA_URL,
 
         'result' => $data
 

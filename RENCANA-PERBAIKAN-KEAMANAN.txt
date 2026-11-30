@@ -69,7 +69,9 @@ Status tahap:
 Laporan ITSA menyebut tidak menemukan kerentanan yang dapat dieksploitasi
 dan memberi tingkat "Low Risk". Laporan juga merekomendasikan formulir
 PTSP lokal dihapus/dinonaktifkan atau diarahkan ke PTSP BMKG terpusat,
-karena formulir memproses data pribadi.
+karena formulir memproses data pribadi. Rekomendasi tersebut merujuk target
+Sarmi dan bukan keputusan untuk menonaktifkan layanan website Jambi; di sini
+laporan hanya menjadi acuan aspek keamanan.
 
 Laporan menyebut port 80, 443, 8080, dan 8443 terbuka; mengingatkan
 tentang HTTP dan layanan HTTP-proxy; serta mencantumkan pemeriksaan Nmap,
@@ -122,18 +124,106 @@ Tahap 3 - secret dan konfigurasi lokal:
     tiga endpoint terdampak telah diverifikasi sukses. Jangan menaruh key
     ke source atau Git.
 Tahap 4 - permintaan data/PTSP dan data pribadi:
-[ ] Belum dimulai.
+[~] Penelusuran selesai dan hardening awal sedang dikerjakan. Semua
+    workflow permintaan data lokal tetap aktif; laporan Sarmi hanya
+    menjadi acuan aspek keamanan, bukan dasar menonaktifkan fitur.
 Tahap 5 - upload/download:
-[ ] Belum dimulai.
+[x] Hardening upload/download dan verifikasi localhost selesai dengan
+    file sintetis serta database disposable. Rincian uji dan batasannya
+    tercatat di checkpoint Tahap 5 di bawah.
 Tahap 6 - login/session/CSRF/otorisasi:
-[ ] Belum dimulai.
+[x] Hardening sesi, login, logout, CSRF, dan role sudah diverifikasi
+    pada route dashboard/API lokal dengan sesi serta data sintetis.
 Tahap 7 - input, output, SQL, dan error:
-[ ] Belum dimulai.
+[x] Selesai untuk cakupan validasi dan regresi localhost yang tercatat;
+    verifikasi Apache/hosting BMKG tetap di luar cakupan uji ini.
 Tahap 8 - regresi dan review keamanan localhost:
-[ ] Belum dimulai.
+[x] Selesai untuk cakupan localhost. Hasil, bukti HTTP, dan batasan
+    hosting/produksi dicatat pada checkpoint Tahap 8 di bawah.
 
-Perbaikan source berdasarkan daftar baru ini: Tahap 2 sudah diterapkan.
-Tahap berikutnya yang direkomendasikan: Tahap 3.
+Perbaikan source berdasarkan daftar baru ini: Tahap 2, 3, dan 5 sudah
+diterapkan dan diverifikasi pada cakupan lokal. Tahap 4 masih dikerjakan.
+
+CHECKPOINT IMPLEMENTASI TAHAP 5 - PENYIMPANAN DAN AKSES FILE:
+
+- Unggahan pribadi permintaan data (KTP, surat permohonan, proposal,
+  dokumen tarif nol rupiah, bukti pembayaran/kuesioner, instruksi, data,
+  dan hasil penelitian) sekarang divalidasi berdasarkan ekstensi serta
+  MIME yang dideteksi server, dibuat dengan nama acak, dan disimpan di
+  storage/permintaan-data di luar public/. Handler
+  /permintaan-data/file menggunakan allowlist kolom, role admin/TU, atau
+  tiket yang tersimpan di sesi pemohon untuk mengautentikasi akses.
+- File privat tidak dieksekusi inline; hanya PDF/JPEG/PNG yang boleh
+  ditampilkan inline. Respons menggunakan nosniff dan cache no-store.
+  URL langsung ke direktori unggahan lama diblokir oleh public/.htaccess;
+  storage/.htaccess juga menolak akses HTTP langsung.
+- Dokumen referensi yang diunggah petugas tetap berada di
+  public/assets/uploads/dokumen-permintaan karena halaman publik memang
+  menampilkannya. Jenis berkasnya divalidasi; resolver penghapusan hanya
+  mengizinkan file pada direktori tersebut. Penghapusan bukti dan
+  permintaan tunggal/bulk diarahkan melalui resolver file dengan batas
+  direktori. File lama tidak dipindahkan maupun dihapus otomatis.
+- PHP lint lulus untuk helper file, handler, halaman publik/dashboard,
+  dan router. Uji helper dengan file sintetis lulus: PDF sintetis valid
+  diterima, HTML yang diberi ekstensi PDF/ekstensi yang tidak cocok
+  ditolak, serta path traversal dan field tak dikenal ditolak.
+- Tinjauan alur lanjutan menemukan regresi validasi proposal: nilai
+  `required` pada helper sempat terbalik, sehingga proposal wajib untuk
+  PNBP. Kondisi diperbaiki agar wajib hanya saat tarif nol dipilih.
+  Uji helper tanpa file lulus untuk kedua cabang: checkbox kosong/nilai
+  0 (PNBP) tidak mewajibkan proposal, sedangkan nilai 1 mewajibkannya.
+  Form dan cabang dashboard juga ditinjau: checkbox tarif nol tidak
+  dicentang secara default, dan PNBP memakai alur pembayaran.
+- HASIL INTEGRASI LOCALHOST (19 November 2026):
+  - `httpd.exe -t` menghasilkan "Syntax OK". Virtual host aplikasi
+    mengarah ke `public/` dan `AllowOverride All`. Pada Apache Laragon,
+    URL langsung ke folder legacy `permintaan-data`, `file-data`,
+    `instruksi`, `bukti-pembayaran`, `bukti-kuesioner`, `hasil-penelitian`,
+    serta `/storage/permintaan-data/` diuji menghasilkan HTTP 403.
+    Request anonim ke handler file juga menghasilkan 403.
+  - Rute aplikasi diuji melalui PHP development server yang hanya bind ke
+    `127.0.0.1:8081` dengan `BMKG_DB_NAME=bmkgnative_security_test`.
+    Database tersebut diverifikasi secara eksplisit sebelum tes; database
+    utama `bmkgnative` tidak dipakai untuk POST atau aksi yang mengubah
+    data. Tabel permintaan disposable awalnya kosong tetapi skemanya hanya
+    parsial; kolom yang dibutuhkan dilengkapi di database disposable agar
+    route aplikasi dapat diuji. Akses GET membuat/melengkapi schema dan
+    baris pengaturan pada database disposable saja.
+  - Halaman form permintaan berhasil dimuat tanpa error. POST PNBP dengan
+    KTP dan surat sintetis tanpa proposal berhasil, disimpan dengan
+    `tarif_nol_rupiah=0` dan proposal kosong, dan halaman sukses
+    menunjukkan "TARIF PNBP". Berkas tersimpan privat; sesi tiket sah dapat
+    mengunduh PDF dengan `Content-Type`, `nosniff`, dan `Cache-Control`
+    privat yang diharapkan. Akses anonim ke file yang sama ditolak 403.
+  - PDF sintetis HTML yang menyamar sebagai PDF ditolak oleh route upload
+    dan tidak membuat row permintaan. Uji helper juga menolak ekstensi yang
+    tidak cocok, path traversal, dan field yang tidak diizinkan.
+  - Uji akses handler memakai sesi sintetis admin dan TU berhasil untuk
+    surat permohonan dan KTP; format path unggahan lama juga berhasil
+    disajikan melalui handler petugas. Semua URL langsung Apache untuk
+    file-file sintetis tersebut tetap ditolak 403.
+  - Uji upload dashboard pada database disposable berhasil: berkas data
+    PDF untuk tarif nol tersimpan privat dan status bergerak ke
+    `Pengisian Kuesioner`; instruksi PNG untuk PNBP tersimpan privat dan
+    status bergerak ke `Konfirmasi Pembayaran PNBP`. Admin dapat mengambil
+    kedua berkas melalui handler dengan MIME yang sesuai.
+  - Aksi dashboard hapus bukti, hapus permintaan satuan, dan bulk delete
+    diuji dengan record/file sintetis. Referensi database terhapus atau
+    dikosongkan sesuai aksi, file privat terkait terhapus, dan semua row
+    uji dibersihkan. Sesi tanpa role yang diizinkan juga ditolak handler
+    dengan HTTP 403.
+  - Route ekspor e-ticket ditinjau dari source: route membentuk PDF dari
+    data tiket, tidak membaca atau menyajikan file unggahan; uji runtime
+    ekspor tidak dijalankan pada tahap ini.
+  - Semua row/file/sesi/aktivitas sintetis dari tes dihapus. Pemeriksaan
+    akhir memastikan `permintaan_data` disposable kembali 0 row dan tidak
+    ada aktivitas dengan user ID sintetis. Schema uji yang dilengkapi tetap
+    berada pada database disposable. Tidak ada KTP, dokumen pribadi, atau
+    unggahan pengguna yang dipakai sebagai fixture; file legacy pengguna
+    tidak dipindahkan maupun dihapus.
+- Status Tahap 5 [x] untuk source dan verifikasi localhost yang disebutkan
+  di atas. Tahap ini tidak memverifikasi konfigurasi hosting BMKG, aturan
+  proxy/WAF, atau perilaku server produksi. Tidak ada commit atau push.
 
 HASIL BASELINE TAHAP 1 (12 November 2026):
 
@@ -458,9 +548,9 @@ Catatan pelaksanaan Tahap 3 (14 November 2026):
   pernah masuk riwayat Git; pastikan key itu telah dicabut oleh penerbit.
 
 
-TAHAP 4 - TINJAU DAN KURANGI PERMUKAAN FORM PERMINTAAN DATA/PTSP
-Prioritas: tinggi, sesuai rekomendasi utama laporan
-Status: [ ] Belum dikerjakan
+TAHAP 4 - HARDENING ALUR PERMINTAAN DATA
+Prioritas: tinggi
+Status: [~] Hardening alur permintaan data; seluruh fungsi bisnis tetap aktif
 
 File/area awal:
 - public/index.php (route /permintaan-data)
@@ -472,51 +562,115 @@ File/area awal:
 - tabel/database dan file lokal yang dibuat fitur tersebut
 
 Tujuan lokal:
-Menghasilkan perubahan yang dapat diperiksa dan diuji di localhost,
-dengan menjadikan rekomendasi PDF untuk menghilangkan/mengalihkan formulir
-PTSP lokal sebagai acuan kerja. Jangan menghubungi pihak luar sebagai
-prasyarat tahap ini.
+Memperkuat keamanan aplikasi Jambi berdasarkan jenis pemeriksaan dan
+rekomendasi umum pada laporan, tanpa menyalin sistem Sarmi dan tanpa
+mematikan layanan lokal. Fitur pengajuan, tiket, unggah lanjutan, ekspor,
+dan dashboard harus tetap berfungsi kecuali ada kerentanan yang memerlukan
+perbaikan spesifik yang menjaga perilaku sah.
 
 Langkah:
 1. Telusuri route, semua method/action POST, menu, cek tiket, upload,
    dashboard admin, ekspor PDF, API, dan tabel yang hanya dibutuhkan
    fitur permintaan data.
-2. Pastikan apakah fitur lokal tersebut memang form yang dimaksud
-   laporan. Catat hubungan/ketidakpastian dalam checkpoint sebelum
-   perubahan perilaku besar.
-3. Rancang perubahan lokal agar form tidak lagi menerima/menyimpan data
-   baru bila fitur itu memang form PTSP yang dimaksud. Jangan sekadar
-   menyembunyikan menu sementara POST route tetap aktif.
-4. Nonaktifkan juga action POST, upload, cek tiket, dan endpoint terkait
-   yang tidak lagi diperlukan; route lama harus memberikan halaman/status
-   nonaktif yang jelas dan tidak melakukan mutasi DB.
-5. Jangan menghapus tabel, unggahan, tiket, atau data lokal lama secara
-   otomatis. Pertahankan untuk test/backup dan catat sebagai data yang
-   perlu kebijakan retensi sebelum penghapusan permanen.
-6. Tinjau tautan di dashboard dan ekspor agar tidak mengarah ke fitur
-   yang sudah dinonaktifkan atau mengekspos dokumen lama.
-7. Bila hubungan fitur ini dengan PTSP tidak jelas dari source, jangan
-   menghapus fitur lain yang mungkin tidak terkait. Pisahkan temuan
-   menjadi "pasti terkait", "dugaan", dan "belum dibuktikan".
+2. Pertahankan fungsi bisnis lokal; gunakan laporan hanya sebagai acuan
+   pemeriksaan keamanan. Tidak ada perubahan karena anggapan bahwa
+   aplikasi Jambi terhubung dengan PTSP Stamet Sarmi.
+3. Audit kerahasiaan tiket sebagai kredensial pemohon, validasi input,
+   CSRF, otorisasi dashboard, dan tindakan pada data/tiket.
+4. Perbaiki kontrol keamanan yang dapat diuji tanpa memutus alur sah.
+   Jangan menghapus tiket, row, tabel, atau file lama.
+5. Catat isu penyimpanan file dan URL publik untuk ditangani pada Tahap 5;
+   jangan menganggap nama acak sebagai kontrol akses.
+6. Untuk pengujian runtime yang mengakses DB, gunakan database disposable
+   yang terverifikasi. Jangan membuka halaman yang menjalankan DDL/migrasi
+   terhadap database aplikasi sebagai bagian dari tes.
+
+Perubahan hardening awal (belum menandai Tahap 4 selesai):
+- includes/permintaan-data-ticket-security.php menghasilkan tiket baru
+  dengan suffix acak 12 karakter alfanumerik (sekitar 62 bit entropi).
+  Validasi tetap menerima tiket terdahulu dengan suffix 4-20 karakter dan
+  menormalkan huruf menjadi kapital agar tiket lama tetap dapat dipakai.
+- views/public/permintaan-data.php memvalidasi format tiket sebelum
+  pencarian atau aksi unggah. Unggah bukti pembayaran kini juga memeriksa
+  bahwa tiket memang ada dan berstatus "Konfirmasi Pembayaran PNBP"
+  sebelum menerima/menyimpan berkas. Bukti kuesioner hanya diterima ketika
+  tiket berada pada tahap yang sesuai; prasyarat unggah hasil untuk tarif
+  nol rupiah diperiksa sebelum file disimpan.
+- exports/pdf/permintaan_data/generate.php menolak format tiket tidak valid
+  sebelum mengambil row dari database.
+- PHP lint lulus pada ketiga file yang disentuh. Uji CLI helper lulus untuk
+  tiket baru 12 karakter, format tiket lama 4 karakter termasuk huruf
+  kecil, serta input malformed dan suffix terlalu panjang.
+- Belum dilakukan pengujian route end-to-end dengan database disposable;
+  belum ada pengujian browser, uji CSRF/role baru, atau pengujian akses
+  database. Jangan mengklaim hasil-hasil tersebut.
 
 Tes lokal:
-- Form yang dinonaktifkan tidak tampil pada navigasi/form publik.
-- GET route lama tidak menampilkan form pengumpulan data.
-- POST langsung ke route lama tidak membuat tiket, file, atau row baru.
-- Aksi terkait pada dashboard tidak lagi dapat mengakses/mengubah data
-  melalui route yang dinonaktifkan.
+- Tiket baru memiliki entropi yang memadai; nomor tiket lama tetap valid.
+- Format tiket malformed ditolak sebelum pencarian/export/mutasi.
+- CSRF dan role dashboard yang sudah ada tetap diverifikasi.
+- Tidak ada request tes yang menyentuh database aplikasi atau data nyata.
 - Halaman publik lain dan navigasi tidak rusak.
-- Data lama tidak terhapus oleh revisi.
+- Tidak ada data lama yang terhapus atau workflow sah yang dinonaktifkan.
 
 Kriteria selesai:
-Permukaan penerimaan data terkait benar-benar nonaktif di aplikasi lokal,
-bukan hanya tersembunyi, atau alasan tidak mengubah fitur sudah dicatat
-karena keterkaitannya belum terbukti. Tidak ada data lama yang terhapus.
+Kontrol keamanan alur permintaan data diperkuat dan diuji dengan data
+sintetis/disposable, seluruh fungsi bisnis sah tetap tersedia, dan semua
+temuan penyimpanan file diteruskan ke Tahap 5.
 
+Catatan penelusuran Tahap 4 (15 November 2026):
+
+Pasti terkait dengan fitur lokal "Permintaan Data":
+- Route publik /permintaan-data dilayani oleh
+  views/public/permintaan-data.php. Halaman memproses POST create,
+  check_ticket, upload_bukti_pembayaran, upload_bukti_kuesioner, dan
+  upload_hasil_penelitian.
+- Form permohonan mengumpulkan identitas dan kontak, alamat, rincian
+  kebutuhan data, lokasi/periode, surat permohonan, KTP, dan dokumen proposal.
+  Submission membuat row permintaan_data dan nomor e-ticket.
+- Pemohon dapat melanjutkan status/tahapan tiket melalui halaman publik.
+- Route /dashboard/permintaan-data mengelola status, unggahan dokumen
+  referensi, contact person, permintaan, dan ekspor daftar. Route memiliki
+  guard login dan role admin/tu.
+- Route /exports/pdf/permintaan-data?tiket=... mengambil row berdasarkan tiket
+  dan menghasilkan PDF e-ticket. Link navigasi publik dan dashboard mengarah
+  ke fitur lokal tersebut.
+- Kode menggunakan tabel permintaan_data,
+  permintaan_data_pengaturan, permintaan_dokumen, dan
+  permintaan_data_ticket_attempts. Tidak ada tabel, row, file, atau database
+  yang diubah selama penelusuran ini.
+- Halaman publik membuat/mengubah schema dan mengisi tiket lama saat diakses;
+  karena konfigurasi koneksi lokal dapat fallback ke database aplikasi
+  bmkgnative, route tersebut tidak dipanggil untuk tes runtime. Tes route
+  harus memakai database disposable terisolasi terlebih dahulu.
+- Dokumen yang diunggah tersebar di public/assets/uploads/permintaan-data,
+  folder upload publik lain, dan storage/permintaan-data-ktp. Tidak ada file
+  atau data nyata yang dibuka/ditampilkan saat penelusuran.
+
+Klarifikasi pengguna (15 November 2026):
+- Website ini adalah sistem lokal BMKG Jambi yang berdiri sendiri dan tidak
+  terikat dengan PTSP Stamet Sarmi atau stasiun lain.
+- Laporan Sarmi hanya dijadikan patokan aspek keamanan yang diperiksa.
+  Jangan menyalin arsitektur/keputusan bisnis Sarmi dan jangan mematikan
+  workflow permintaan data lokal tanpa instruksi khusus.
+- Fokus Tahap 4 adalah menambahkan kontrol keamanan yang relevan sambil
+  mempertahankan layanan dan data yang ada.
+
+Tinjauan alur kuesioner (17 November 2026):
+- Pada status "Pengisian Kuesioner", semua permintaan data memakai blok
+  survei yang sama, baik PNBP maupun tarif nol rupiah.
+- Dashboard IKM menandai survei pertama sebagai survei utama yang tidak
+  dapat dihapus. Halaman permintaan data sekarang mengambil hanya survei
+  utama tersebut melalui getPrimaryIkmLink(); survei tambahan tetap
+  tampil pada halaman IKM umum, bukan pada alur permintaan data.
+- PHP lint lulus. Belum dilakukan uji browser/DB karena Apache lokal tidak
+  berjalan dan route permintaan data dapat menjalankan DDL pada database
+  aplikasi; tidak ada database atau data permintaan yang diubah.
 
 TAHAP 5 - AMANKAN PENYIMPANAN DAN AKSES FILE
 Prioritas: tinggi
-Status: [ ] Belum dikerjakan
+Status: [x] Source dan uji localhost selesai. Hasil uji terperinci ada pada
+checkpoint implementasi Tahap 5 di bagian awal dokumen.
 
 File awal:
 - views/public/permintaan-data.php
@@ -565,7 +719,7 @@ validasi upload diuji; skenario test tidak memakai data pribadi asli.
 
 TAHAP 6 - PERKUAT LOGIN, SESSION, CSRF, DAN PEMERIKSAAN ROLE
 Prioritas: tinggi
-Status: [ ] Belum dikerjakan
+Status: [x] Selesai dan diverifikasi pada cakupan localhost.
 
 File awal:
 - views/auth/login.php
@@ -610,10 +764,203 @@ Kriteria selesai:
 Otorisasi/CSRF dites pada endpoint; perubahan sesi/logout tidak merusak
 alur login/dashboard yang sah.
 
+Hasil implementasi dan verifikasi awal:
+- Dibuat includes/session.php sebagai bootstrap sesi bersama. Strict mode,
+  cookie-only, HttpOnly, SameSite=Lax, cookie browser-session, dan
+  idle timeout 60 menit diterapkan. Atribut Secure aktif saat PHP melihat
+  HTTPS; HTTP localhost tetap dapat memakai sesi. Jangan mempercayai
+  X-Forwarded-Proto dari klien langsung; deployment di balik TLS proxy
+  harus memastikan server meneruskan status HTTPS secara tepercaya.
+- public/index.php, helper CSRF, header, login, logout, fallback logger,
+  endpoint API dashboard, generator PDF tiket, dan handler file privat
+  memakai bootstrap bersama.
+- Login sukses merotasi session ID dengan session_regenerate_id(true)
+  dan mengganti token CSRF. Logout sekarang hanya menerima POST dengan
+  token CSRF valid, menghapus data sesi serta cookie, lalu mengarahkan ke
+  login. GET mendapat HTTP 405; POST tanpa token mendapat HTTP 403.
+- Audit source: 19 halaman dashboard yang memiliki handler POST
+  memakai verify_csrf_token() sebelum memproses aksi; form mutasinya
+  menyediakan csrf_field(). Route dashboard menerapkan guard login dan
+  role server-side. Kedua API dashboard adalah endpoint baca dan
+  memeriksa autentikasi/role server-side. Menu bukan satu-satunya guard.
+- Uji helper lokal: strict mode dan atribut cookie HTTP/HTTPS, rotasi ID,
+  validasi token CSRF termasuk input array, serta expiry sesi setelah
+  lebih dari 60 menit lulus.
+- Uji HTTP: login salah memberi pesan generik; akun sintetis di database
+  disposable berhasil login dan ID sesi berubah; role forecaster ditolak
+  pada halaman/API yang tidak berhak; GET logout ditolak; logout dengan
+  CSRF valid mengakhiri sesi dan akses sesudahnya kembali meminta login.
+  Request anonim ke dashboard mendapat redirect login dan API mendapat
+  HTTP 401. Akun dan activity log sintetis dibersihkan.
+- Matriks route: seluruh 22 route dashboard menolak request GET anonim;
+  seluruh 19 route mutasi menolak POST anonim. Sebanyak 42 kombinasi role
+  yang tidak diizinkan ditolak pada GET dan 38 pada POST langsung.
+- CSRF: seluruh 19 halaman dengan handler POST diuji memakai sesi role
+  yang diizinkan tetapi tanpa token; tiap aksi ditolak sebelum handler
+  bisnis dijalankan. Seluruh 31 jalur hapus/perubahan status yang hanya
+  untuk admin diuji dengan role non-admin, token CSRF valid, dan ID
+  sentinel yang tidak ada; semuanya menampilkan penolakan akses.
+- API: 20 pemeriksaan mencakup anonim, seluruh role, route alias router,
+  dan pemanggilan langsung file PHP. API chart mengizinkan admin/publikasi;
+  API log hanya mengizinkan admin; kombinasi lain ditolak.
+- Handler file privat menolak anonim, publikasi, dan forecaster; admin/TU
+  dapat mencapai pemeriksaan record, yang menghasilkan 404 untuk ID
+  sentinel. Ekspor PDF menolak parameter tiket tidak valid dengan HTTP
+  400, tanpa membuka data.
+- PHP lint seluruh file yang diubah lulus. Uji memakai database
+  bmkgnative_security_test dan server PHP loopback; database aplikasi
+  bmkgnative tidak dipakai untuk login sintetis.
+- Data pengguna, log aktivitas, permintaan, sesi, dan akun sintetis yang
+  dibuat untuk pengujian telah dibersihkan; tabel uji yang dibuat oleh
+  halaman dashboard tetap berada hanya di database disposable.
+- Tidak ditemukan route yang mengubah role akun, sehingga tidak ada alur
+  perubahan privilege yang memerlukan rotasi sesi tambahan. Rate-limit
+  login tidak ditambahkan. HTTPS/proxy produksi belum diverifikasi dari
+  localhost; konfigurasi Secure cookie di hosting tetap perlu diuji saat
+  deployment.
+
 
 TAHAP 7 - VALIDASI INPUT, OUTPUT, SQL, DAN PENANGANAN ERROR
 Prioritas: tinggi
-Status: [ ] Belum dikerjakan
+Status: [x] Selesai untuk cakupan validasi dan regresi localhost yang tercatat
+
+Progres yang sudah diterapkan:
+- includes/runtime-errors.php mematikan display_errors, mencatat error
+  PHP tanpa menyertakan pesan exception, dan mengirim respons error generik.
+- includes/request-validation.php menyediakan validasi scalar/ukuran
+  parameter GET (maksimum 4096 byte, pencarian maksimum 200 byte),
+  halaman positif hingga 9 digit, tanggal kalender yang valid, dan kode
+  administrasi Jambi.
+- Dashboard chart memakai helper validasi range dan allowlist tabel,
+  kolom tanggal, serta format interval SQL. Parameter page pada dashboard
+  log juga divalidasi secara ketat.
+- API cuaca, PM2.5, bandara, present-weather, gempa, dan nowcast menolak
+  sebagian input berbentuk array/format tidak valid, memverifikasi TLS,
+  serta tidak lagi mengirim cURL error, URL request, atau body upstream
+  mentah ke klien.
+- Halaman daftar berita/buletin/kegiatan membatasi panjang pencarian dan
+  memvalidasi paginasi; halaman detail memvalidasi ID. Halaman prakiraan
+  kecamatan membatasi input, melakukan escaping HTML/JavaScript sesuai
+  konteks, dan membatasi hari yang diminta.
+- Pemeriksaan lanjutan memperketat bentuk POST: field daftar yang diizinkan
+  wajib tetap berupa array, sedangkan array tak dikenal/bersarang ditolak.
+  URL PDF buletin kini hanya menunjuk nama file PDF hasil unggahan pada
+  direktori buletin yang diizinkan; tidak lagi memakai pemeriksaan substring
+  `http` untuk menentukan URL.
+- JavaScript home, prakiraan, dan warning nowcast meng-escape teks API
+  sebelum membentuk HTML; gambar hanya diterima dari host HTTPS BMKG yang
+  digunakan data cache. Parameter wilayah pada URL API/halaman di-encode.
+- Query data Tentang Kami tidak lagi menutupi kegagalan database sebagai
+  halaman kosong; kegagalan diteruskan ke handler error generik.
+- JSON peta hotspot dan data wilayah yang disisipkan ke elemen <script>
+  memakai JSON_HEX_TAG/AMP/APOS/QUOT agar nilai data tidak dapat menutup
+  elemen script atau mengubah konteks HTML.
+
+Verifikasi localhost yang sudah dijalankan:
+- PHP lint lulus untuk seluruh file PHP yang disentuh pada Tahap 7.
+- `node --check` lulus untuk home, prakiraan kabupaten, prakiraan kecamatan,
+  dan warning MEWS. Uji Node sintetis memverifikasi escaping pada helper dan
+  render home/warning, serta penolakan URL gambar dari host tak dikenal.
+- Delapan kasus helper bentuk request lulus, termasuk query array, nested
+  ID, field array dikirim sebagai scalar, field array tak diizinkan, dan
+  nilai array yang terlalu panjang.
+- Apache menolak parameter API berbentuk array, ICAO/wilayah cacat,
+  parameter pencarian/paginasi/ID salah dengan HTTP 400; halaman daftar
+  dan detail yang diuji tetap menghasilkan HTTP 200.
+- Payload HTML sintetis di query pencarian dan nama kecamatan tampil
+  sebagai teks/JSON-hex, bukan markup aktif.
+- Uji tambahan melalui database disposable `bmkgnative_security_test`
+  (24 tabel) menghasilkan HTTP 200 untuk home, daftar berita/buletin/
+  kegiatan, dan prakiraan; hari/ID/query array yang invalid ditolak HTTP
+  400. Dashboard chart menghasilkan HTTP 200 untuk range valid dan HTTP 400
+  untuk range berbentuk injeksi dengan sesi sintetis ber-role admin.
+- Pemeriksaan sesudah uji menunjukkan jumlah row tetap: users 2, berita 0,
+  buletin 0, kegiatan_terkini 0, permintaan_data 0. Server uji loopback
+  sudah dihentikan.
+- Exception uji menghasilkan HTTP 500 JSON generik tanpa pesan exception.
+- Tidak ada lagi CURLOPT_SSL_VERIFYPEER/VERIFYHOST bernilai false pada
+  file API yang diperiksa.
+- Regresi lanjutan pada database disposable `bmkgnative_stage7_regression`
+  dan server PHP loopback:
+  - Login sintetis merotasi session ID; GET logout ditolak HTTP 405; POST
+    logout tanpa CSRF ditolak HTTP 403 tanpa mengakhiri sesi; POST logout
+    dengan token sah mengakhiri sesi dan dashboard meminta login kembali.
+  - Mutasi IKM tanpa CSRF dan URL `javascript:` ditolak tanpa menambah row.
+    Satu survei sintetis tersimpan dan tampil di halaman publik; role
+    forecaster tidak dapat membuka pengelolaan IKM.
+  - Ekspor e-ticket menolak nomor tiket cacat dengan HTTP 400 dan tiket
+    sintaktis yang tidak ada dengan HTTP 404. Satu tiket sintetis yang ada
+    berhasil menghasilkan unduhan PDF HTTP 200 (`application/pdf`,
+    `attachment`, awalan `%PDF-`).
+- Pemeriksaan ulang route home, IKM publik, dan login menghasilkan HTTP
+    200; chart dashboard anonim HTTP 401; tiket ekspor cacat HTTP 400;
+    route tak dikenal HTTP 404.
+  - Setelah tes, row users, ikm_link, permintaan_data, activity_log,
+    permintaan_data_ticket_attempts, dan permintaan_data_pengaturan pada
+    database disposable bernilai 0. Akun/baris uji dan file sementara
+    kredensial dibersihkan.
+- PHP lint lulus pada 35 file PHP yang saat itu berubah/tidak terlacak
+  (termasuk router uji sementara yang kemudian dihapus); `node --check`
+  lulus untuk empat berkas JavaScript yang diubah. `git diff --check` lulus
+  pada berkas terkait; pemeriksaan seluruh diff masih melaporkan trailing
+  whitespace pada `struktur.txt` yang tidak diubah dalam pekerjaan ini.
+- Regresi lanjutan Tahap 7 (21 November 2026), hanya pada database disposable
+  `bmkgnative_stage7_regression` dan server loopback:
+  - 152 pemeriksaan lulus: pencarian/filter untuk 13 modul dashboard dan
+    tiga modul publik, tanggal/status/non-match/SQL-shaped search, batas
+    panjang query, batas halaman, array GET/POST, POST tanpa CSRF, serta
+    batas pencarian publik.
+  - 64 pemeriksaan lulus: tipe dan batas ukuran unggahan pada semua modul
+    yang menerima file, penyimpanan privat KTP/surat permohonan, alur PNBP
+    tanpa proposal, transisi status valid dan enum invalid, CRUD feedback,
+    kontak dan nomor contact person, penolakan aksi hapus role TU, escaping
+    payload tersimpan, dua ekspor CSV, unduhan privat oleh staff, dan
+    penolakan unduhan anonim/field tidak dikenal.
+  - File oversize yang diuji memakai payload sintetis di atas batas modul
+    (10MB/20MB); file dengan tipe tidak cocok ditolak pada tiap modul.
+    Pemeriksaan sesudah tes memastikan akun, row, kontak, dan file sintetis
+    dibersihkan; pengaturan contact person dipulihkan.
+  - PHP lint lulus untuk `includes/request-validation.php`, seed, dan router.
+    `git diff --check` pada file Tahap 7 tidak menemukan whitespace error.
+
+Penutupan Tahap 7 (21 November 2026), pada clone database disposable
+`bmkgnative_stage7_validation` dan server PHP loopback:
+- Empat belas alur unggah sukses tambahan melalui HTTP (CSV, PDF, dan gambar)
+  berhasil menyimpan row/path pada 13 modul dashboard penerima file dan
+  modul Struktur Organisasi. Alur PNBP/KTP sudah memiliki bukti sukses
+  sebelumnya. Gambar Struktur Organisasi yang ada dicadangkan, dipulihkan
+  byte-for-byte, dan hash SHA-256 setelah pemulihan cocok.
+- Aksi hapus valid ber-role admin melalui HTTP berhasil pada 13 modul
+  dashboard; edit valid Berita juga berhasil memperbarui row. Uji create
+  valid untuk modul-modul penerima file tercakup dalam pengujian unggah
+  sukses di atas.
+- Batas rate-limit tiket diverifikasi langsung melalui HTTP: percobaan ke-10
+  masih diproses, ke-11 menghasilkan HTTP 429 dan `Retry-After`, serta window
+  yang kedaluwarsa kembali ke hitungan 1 tanpa menunggu 15 menit.
+- Kegagalan koneksi database menghasilkan respons generik HTTP 500 pada
+  route publik, dashboard, dan API. Log uji hanya mencatat kelas exception;
+  sentinel password, nama database, stack trace, dan path lokal tidak muncul
+  di respons/log.
+- Audit output terarah menemukan JSON hotspot yang disisipkan ke elemen
+  `<script>` belum memakai encoding karakter HTML. Perbaikan diterapkan pada
+  halaman publik dan dashboard. Payload tersimpan `</script><script>...`
+  tetap ter-encode pada kedua halaman; payload DB pada notifikasi dashboard
+  dan daftar berita publik juga tampil sebagai teks, bukan markup aktif.
+- Ekspor/unduhan yang diinventarisasi pada source (dua ekspor CSV, e-ticket
+  PDF, dan berkas privat) memiliki bukti regresi sebelumnya pada 64 tes.
+- PHP lint lulus untuk empat template yang diperbarui dan `git diff --check`
+  lulus pada file Tahap 7 yang diperbarui. Seluruh row/file sintetis
+  dibersihkan, clone database uji dihapus, dan singleton Struktur Organisasi
+  beserta file asalnya dipertahankan.
+
+Batas verifikasi:
+- Integrasi tambahan menggunakan PHP built-in server dengan router, bukan
+  Apache Laragon atau hosting BMKG. Hasil ini menutup Tahap 7 untuk cakupan
+  localhost yang tercatat, tetapi bukan sertifikasi konfigurasi Apache,
+  hosting, domain, WAF, atau pengujian eksternal.
+- Audit output mencakup pencarian statis dan payload dinamis pada konteks
+  representatif HTML, JavaScript/JSON, URL, dan atribut yang relevan; tidak
+  mengklaim pembuktian formal atas semua kombinasi konten/tampilan.
 
 Area awal:
 - route publik dan dashboard yang menerima input;
@@ -655,7 +1002,8 @@ berdasarkan konteks, serta test negatif dan regresi dijalankan.
 
 TAHAP 8 - REGRESI DAN PEMERIKSAAN KEAMANAN DI LOCALHOST
 Prioritas: wajib sebelum menutup pekerjaan lokal
-Status: [ ] Belum dikerjakan
+Status: [x] Selesai untuk cakupan localhost yang dapat diuji. Ini bukan
+sertifikasi konfigurasi hosting BMKG atau pemeriksaan domain produksi.
 
 Langkah:
 1. Jalankan PHP lint pada semua file PHP yang berubah. Catat perintah dan
@@ -678,18 +1026,59 @@ Langkah:
 9. Catat hasil lulus/gagal per skenario, bukan hanya "aman".
 
 Daftar uji minimum:
-[ ] PHP lint file berubah.
-[ ] Halaman utama dan navigasi dasar.
-[ ] Login benar, login salah, logout.
-[ ] Akses anonim dan akses antar-role.
-[ ] Token CSRF hilang pada aksi mutasi.
-[ ] Route/form permintaan data sesuai status tahap 4.
-[ ] Upload valid, ekstensi palsu, MIME salah, dan ukuran berlebih.
-[ ] Download privat tanpa login dan tanpa role berhak.
-[ ] Akses langsung ke source/config/storage/backup dan directory listing.
-[ ] Input teks/HTML/ID tidak valid dan error DB aman.
-[ ] Tidak ada secret/data pribadi di diff, log, atau fixture.
-[ ] git status/diff tidak menghapus perubahan yang sudah ada.
+[x] PHP lint file berubah; router uji sementara juga lulus `php -l`.
+[x] Halaman utama, login, halaman permintaan data, dashboard, aset, dan 404.
+[x] Login benar/salah serta logout GET/POST.
+[x] Akses anonim dan akses antar-role pada dashboard/API/unduhan privat.
+[x] CSRF hilang ditolak pada logout; aksi berita tanpa token tidak mengubah row.
+[x] Route permintaan data merespons 200; regresi PNBP tanpa proposal tercatat
+    pada hasil Tahap 7. Tahap 4 tetap berstatus [~] untuk cakupan hardeningnya.
+[x] Upload valid dan negatif (ekstensi/MIME/ukuran) telah diverifikasi pada
+    Tahap 5/7; matriks yang sudah lulus tidak diulang tanpa perubahan terkait.
+[x] Download privat tanpa login dan tanpa role berhak ditolak.
+[x] Source/config/database/Git dan direktori unggahan terlindungi di Apache;
+    tidak ada directory listing.
+[x] Input malformed dan error generik telah diuji pada Tahap 7; API dashboard
+    juga diuji untuk input invalid dan bentuk query array.
+[x] Tidak ada secret, data pribadi, atau fixture file baru dari pengujian
+    Tahap 8; akun uji berada hanya pada database disposable yang dihapus.
+[x] Status/diff ditinjau tanpa mereset atau menghapus perubahan lama. Worktree
+    memang sudah berisi perubahan dan file tak terlacak sebelum Tahap 8.
+
+HASIL TAHAP 8 (30 NOVEMBER 2026):
+- Lint aplikasi: 82 file PHP dan empat file JavaScript telah lulus pada
+  validasi awal Tahap 8. `php -l .stage8-router.php` juga lulus sebelum
+  router sementara dibersihkan. Tidak ada perubahan PHP/JavaScript aplikasi
+  pada Tahap 8.
+- Tidak ada test suite otomatis yang tercatat di Composer; validasi Tahap 8
+  dilakukan manual melalui HTTP/browser menggunakan database disposable.
+- Smoke test server lokal: `/`, `/auth/login`, `/permintaan-data`, stylesheet,
+  dan JavaScript merespons 200; dashboard anonim mengalihkan ke login (302);
+  route tidak dikenal merespons 404. Browser dashboard menampilkan judul
+  yang benar dan tidak mencatat request gagal.
+- Auth/API: login salah ditolak generik; admin dapat login dan dashboard/API
+  JSON merespons 200; API chart anonim ditolak 401 JSON; role forecaster
+  ditolak 403 untuk API admin dan unduhan privat, serta dialihkan dari modul
+  admin. Range chart invalid ditolak 400 JSON dan bentuk page array ditolak
+  400.
+- CSRF/session: logout GET ditolak 405 dan logout tanpa token ditolak 403;
+  aksi berita tanpa token tidak mengubah row. Logout POST dengan token valid
+  berhasil (302) dan sesi berikutnya tidak dapat membuka dashboard.
+- Akses file Apache: direktori `/assets/uploads/` dan unggahan privat
+  merespons 403 tanpa listing. Akses `/config/koneksi.php`,
+  `/database/users.sql`, dan `/.git/config` merespons 403. `/storage/`
+  tidak tersedia pada document root (404). Perbaikan `Options -Indexes`
+  ditambahkan pada `public/.htaccess`.
+- Uji unduh privat: anonim dan forecaster ditolak 403; nama field yang tidak
+  diizinkan ditolak 400. Kasus valid/invalid upload lainnya merujuk bukti
+  Tahap 5/7 yang sudah ada dan tidak diulang.
+- Seluruh tes HTTP yang memerlukan login/mutasi menggunakan database
+  `bmkgnative_stage8_20261130` dan akun sintetis. Server uji dihentikan,
+  database disposable dihapus, serta router sementara dibersihkan setelah
+  seluruh skenario selesai.
+- Pemeriksaan diff terarah lulus `git diff --check`. Worktree memiliki banyak
+  perubahan lama/tak terlacak; perubahan tersebut tidak direset atau
+  dibersihkan. Pemeriksaan ini tidak mengesahkan file lama yang tidak terkait.
 
 Kriteria selesai:
 Semua skenario yang relevan sudah dijalankan dan dicatat; kegagalan yang

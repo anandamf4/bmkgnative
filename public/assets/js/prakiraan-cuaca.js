@@ -13,6 +13,26 @@
 
 const API_URL = "api/bmkg-cuaca.php";
 const WILAYAH_DATA = typeof WILAYAH_JAMBI !== 'undefined' ? WILAYAH_JAMBI : [];
+const BMKG_IMAGE_HOSTS = new Set(["api-apps.bmkg.go.id", "static.bmkg.go.id", "cuaca.bmkg.go.id"]);
+
+function escapeHtml(value)
+{
+    const element = document.createElement("div");
+    element.textContent = String(value ?? "");
+    return element.innerHTML;
+}
+
+function safeBmkgImageUrl(value)
+{
+    if (typeof value !== "string" || value.trim() === "") return "";
+    try {
+        const url = new URL(value, window.location.origin);
+        return url.protocol === "https:" && BMKG_IMAGE_HOSTS.has(url.hostname) ? url.href : "";
+    } catch {
+        return "";
+    }
+}
+
 const WILAYAH_KABUPATEN_MAP = (WILAYAH_DATA?.[0]?.kabupaten || []).reduce((map, kab) => {
     if (kab?.kode) {
         map[kab.kode] = kab.nama || kab.nama;
@@ -172,7 +192,7 @@ function renderDayFilter()
                 class="day-button ${index === selectedDayIndex ? "active" : ""}"
                 data-day="${index}"
             >
-                ${getDayLabel(index, tanggal)}
+                ${escapeHtml(getDayLabel(index, tanggal))}
             </button>
         `;
 
@@ -252,6 +272,7 @@ function renderKabupaten(data)
         const summary       = getKabupatenSummary(item);
         const cuacaTerkini  = getTerkiniWeather(item);
         const cuacaTerburuk = getWorstWeather(item);
+        const safeImage = safeBmkgImageUrl(cuacaTerburuk.image);
 
         /*
         |----------------------------------------------------------------------
@@ -263,13 +284,9 @@ function renderKabupaten(data)
         const summaryHTML = `
             <div class="kabupaten-cuaca--terburuk">
 
-                <img
-                    src="${cuacaTerburuk.image}"
-                    alt="${cuacaTerburuk.weather_desc}"
-                    loading="lazy"
-                >
+                ${safeImage ? `<img src="${escapeHtml(safeImage)}" alt="${escapeHtml(cuacaTerburuk.weather_desc)}" loading="lazy">` : ""}
 
-                <span>${cuacaTerburuk.weather_desc}</span>
+                <span>${escapeHtml(cuacaTerburuk.weather_desc)}</span>
 
             </div>
         `;
@@ -281,11 +298,11 @@ function renderKabupaten(data)
 
             <div
                 class="kabupaten-header kabupaten-link"
-                data-adm2="${lokasi.adm2}"
-                data-nama="${lokasi.kotkab}"
+                data-adm2="${escapeHtml(lokasi.adm2)}"
+                data-nama="${escapeHtml(lokasi.kotkab)}"
                 role="link"
                 tabindex="0"
-                title="Lihat prakiraan kecamatan di ${kabupatenName}"
+                title="Lihat prakiraan kecamatan di ${escapeHtml(kabupatenName)}"
             >
 
                 <div class="kabupaten-info">
@@ -295,28 +312,28 @@ function renderKabupaten(data)
                     </div>
 
                     <h3>
-                        ${kabupatenName}
+                        ${escapeHtml(kabupatenName)}
                     </h3>
 
                     <div class="kabupaten-overview">
 
                         <div class="overview-item">
-                            🌡️ ${summary.suhuMin}° – ${summary.suhuMax}°C
+                            🌡️ ${escapeHtml(summary.suhuMin)}° – ${escapeHtml(summary.suhuMax)}°C
                         </div>
 
                         <div class="overview-item">
-                            💧 ${summary.huMin}% – ${summary.huMax}%
+                            💧 ${escapeHtml(summary.huMin)}% – ${escapeHtml(summary.huMax)}%
                         </div>
 
                         <div class="overview-item wind-overview">
 
                             <span class="wind-arrow">
-                                ${summary.windDirection.arrow}
+                                ${escapeHtml(summary.windDirection.arrow)}
                             </span>
 
                             <span>
-                                ${summary.windDirection.label}
-                                ${summary.avgAngin} km/j
+                                ${escapeHtml(summary.windDirection.label)}
+                                ${escapeHtml(summary.avgAngin)} km/j
                             </span>
 
                         </div>
@@ -327,7 +344,7 @@ function renderKabupaten(data)
                         summary.warning
                         ? `
                             <div class="kabupaten-warning">
-                                ⚠️ ${summary.warning}
+                                ⚠️ ${escapeHtml(summary.warning)}
                             </div>
                         `
                         : ""
@@ -405,7 +422,7 @@ function navigateToKecamatan(header)
     setTimeout(() => {
         const base = typeof BASE_PATH !== 'undefined' ? BASE_PATH : '';
         window.location.href =
-            `${base}/prakiraan-kecamatan?adm2=${adm2}&nama=${nama}&day=${day}`;
+            `${base}/prakiraan-kecamatan?adm2=${encodeURIComponent(adm2)}&nama=${encodeURIComponent(nama)}&day=${encodeURIComponent(day)}`;
     }, 120);
 }
 
@@ -660,7 +677,7 @@ function updateLastUpdate(data)
 
     if (!cuaca) return;
 
-    lastUpdateEl.innerHTML = `<strong>${formatDateTime(cuaca.analysis_date)}</strong>`;
+    lastUpdateEl.innerHTML = `<strong>${escapeHtml(formatDateTime(cuaca.analysis_date))}</strong>`;
 }
 
 function updateTotalWilayah(total)
@@ -718,7 +735,7 @@ async function applyFilter()
             try {
 
                 const response = await fetch(
-                    `${API_URL}?level=kecamatan&adm2=${adm2}`
+                    `${API_URL}?level=kecamatan&adm2=${encodeURIComponent(adm2)}`
                 );
 
                 const json    = await response.json();
@@ -763,7 +780,7 @@ function showError(message)
         <div class="error-icon">⚠️</div>
         <div class="error-content">
             <h3>Terjadi Kesalahan</h3>
-            <p>${message}</p>
+            <p>${escapeHtml(message)}</p>
         </div>
     `;
 }

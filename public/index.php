@@ -3,9 +3,9 @@
  * Front Controller & Router terpusat untuk project bmkgnative.
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../includes/runtime-errors.php';
+require_once __DIR__ . '/../includes/session.php';
+require_once __DIR__ . '/../includes/request-validation.php';
 
 // Hubungkan koneksi database secara global
 require_once __DIR__ . '/../config/koneksi.php';
@@ -32,6 +32,12 @@ if ($route === '/public') {
     $route = '/';
 } elseif (strpos($route, '/public/') === 0) {
     $route = '/' . ltrim(substr($route, 8), '/');
+}
+
+if (!hasValidRequestParameterShapes($route, $_GET, $_POST)) {
+    http_response_code(400);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Parameter request tidak valid.');
 }
 
 // Routing Map
@@ -73,6 +79,7 @@ $routes = [
     '/layanan-publik' => 'views/public/layanan-publik.php',
     '/indeks-kepuasan-masyarakat' => 'views/public/indeks-kepuasan-masyarakat.php',
     '/permintaan-data' => 'views/public/permintaan-data.php',
+    '/permintaan-data/file' => 'views/public/permintaan-data-file.php',
     '/kritik-dan-saran' => 'views/public/kritik-dan-saran.php',
     '/contact-us' => 'views/public/contact-us.php',
 

@@ -9,11 +9,21 @@ function generatePermintaanTicketNumber(string $date): string
 
     $alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     $suffix = '';
-    for ($i = 0; $i < 8; $i++) {
+    for ($i = 0; $i < 12; $i++) {
         $suffix .= $alphabet[random_int(0, strlen($alphabet) - 1)];
     }
 
     return 'BMKG-JMB-' . date('dmy', $timestamp) . '-' . $suffix;
+}
+
+function normalizePermintaanTicketNumber(string $ticketNumber): ?string
+{
+    $ticketNumber = strtoupper(trim($ticketNumber));
+    if (preg_match('/\ABMKG-JMB-[0-9]{6}-[A-Z0-9]{4,20}\z/', $ticketNumber) !== 1) {
+        return null;
+    }
+
+    return $ticketNumber;
 }
 
 function ensurePermintaanTicketAttemptTable(mysqli $koneksi): void

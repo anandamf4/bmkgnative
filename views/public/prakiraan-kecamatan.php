@@ -1,7 +1,23 @@
 <?php
-$adm2          = htmlspecialchars($_GET['adm2']  ?? '');
-$namaKabupaten = htmlspecialchars(urldecode($_GET['nama'] ?? 'Kabupaten'));
-$selectedDay   = (int) ($_GET['day'] ?? 0);
+require_once __DIR__ . '/../../includes/request-validation.php';
+
+$adm2 = queryStringParam('adm2', '', 16);
+$namaKabupaten = queryStringParam('nama', 'Kabupaten', 120);
+$dayInput = queryStringParam('day', '0', 2);
+$selectedDay = $dayInput !== null && preg_match('/^[0-9]{1,2}$/', $dayInput) === 1
+    ? (int) $dayInput
+    : -1;
+
+if (
+    $adm2 === null
+    || ($adm2 !== '' && !isJambiAdministrativeCode($adm2, 2))
+    || $namaKabupaten === null
+    || $selectedDay < 0
+    || $selectedDay > 10
+) {
+    http_response_code(400);
+    exit('Parameter prakiraan tidak valid.');
+}
 
 $pageTitle = "Prakiraan Kecamatan {$namaKabupaten} - Website Informasi BMKG";
 include __DIR__ . '/../../includes/header.php';
@@ -33,7 +49,7 @@ $versiJS     = time();
                     </div>
                     <h1 class="hero-title">
                         Prakiraan Cuaca Harian
-                        <span><?= $namaKabupaten ?></span>
+                        <span><?= htmlspecialchars($namaKabupaten, ENT_QUOTES, 'UTF-8') ?></span>
                     </h1>
                     <div class="hero-meta-wrapper">
                         <div class="hero-meta-card">
@@ -54,7 +70,7 @@ $versiJS     = time();
                             <div class="hero-meta-icon">📍</div>
                             <div class="hero-meta-content">
                                 <span class="hero-meta-label">Wilayah</span>
-                                <div class="hero-meta-text"><?= $namaKabupaten ?>, Provinsi Jambi</div>
+                                <div class="hero-meta-text"><?= htmlspecialchars($namaKabupaten, ENT_QUOTES, 'UTF-8') ?>, Provinsi Jambi</div>
                             </div>
                         </div>
                     </div>
@@ -126,9 +142,9 @@ $versiJS     = time();
 
 <script>
     const BASE_PATH = <?= json_encode(BASE_PATH) ?>;
-    const PAGE_ADM2        = <?= json_encode($adm2) ?>;
-    const PAGE_NAMA        = <?= json_encode($namaKabupaten) ?>;
-    const PAGE_INITIAL_DAY = <?= json_encode($selectedDay) ?>;
+    const PAGE_ADM2        = <?= json_encode($adm2, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const PAGE_NAMA        = <?= json_encode($namaKabupaten, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const PAGE_INITIAL_DAY = <?= json_encode($selectedDay, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
 
 <script src="<?php echo BASE_PATH; ?>/assets/js/prakiraan-kecamatan.js?v=<?= $versiJS ?>"></script>

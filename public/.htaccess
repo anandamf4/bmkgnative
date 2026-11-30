@@ -1,8 +1,11 @@
+Options -Indexes
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
     
     # Cegah browser mengakses folder private secara langsung jika document root tidak diset ke /public
     RewriteRule ^(\.git|config|database|views|includes) - [F,L]
+    RewriteRule ^assets/uploads/(permintaan-data|file-data|instruksi|bukti-pembayaran|bukti-kuesioner|hasil-penelitian)(/|$) - [F,L,NC]
 
     # Mengarahkan request ke index.php jika file atau folder tidak ada secara fisik
     RewriteCond %{REQUEST_FILENAME} !-f

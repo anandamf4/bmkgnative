@@ -80,14 +80,10 @@ function ensureTentangKamiTable(mysqli $koneksi): void
 
 function getCurrentTentangKami(mysqli $koneksi): ?array
 {
-    try {
-        $sql = "SELECT id, foto, tanggal, deskripsi, visi, misi, created_at, updated_at FROM tentang_kami ORDER BY id DESC LIMIT 1";
-        $result = $koneksi->query($sql);
-    } catch (Throwable $e) {
-        return null;
-    }
+    $sql = "SELECT id, foto, tanggal, deskripsi, visi, misi, created_at, updated_at FROM tentang_kami ORDER BY id DESC LIMIT 1";
+    $result = $koneksi->query($sql);
     if (!$result instanceof mysqli_result) {
-        return null;
+        throw new RuntimeException("Gagal mengambil data Tentang Kami.");
     }
     $row = $result->fetch_assoc();
     $result->free();

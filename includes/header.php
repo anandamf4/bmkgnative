@@ -1,7 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/session.php';
+require_once __DIR__ . '/csrf.php';
 
 if (!isset($pageTitle)) {
     $pageTitle = "Website Informasi BMKG";
@@ -274,10 +273,11 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
                     </div>
                     <div class="modal-body" style="padding: 20px 0; text-align: center;">
                         <p style="font-size: 16px; margin-bottom: 20px; color: var(--text-color);">Apakah anda ingin keluar?</p>
-                        <div class="form-actions" style="display: flex; justify-content: center; gap: 10px;">
+                        <form method="post" action="<?php echo BASE_PATH; ?>/auth/logout" class="form-actions" style="display: flex; justify-content: center; gap: 10px;">
                             <button type="button" class="btn" data-modal-close style="min-width: 80px;">Tidak</button>
-                            <a href="<?php echo BASE_PATH; ?>/auth/logout" class="btn btn-primary" style="min-width: 80px; text-decoration: none; text-align: center; line-height: 20px; display: inline-flex; align-items: center; justify-content: center;">Ya</a>
-                        </div>
+                            <button type="submit" class="btn btn-primary" style="min-width: 80px;">Ya</button>
+                            <?php echo csrf_field(); ?>
+                        </form>
                     </div>
                 </div>
             </div>

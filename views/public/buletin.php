@@ -1,5 +1,6 @@
 <?php
 $pageTitle = "Buletin - Website Informasi BMKG";
+require_once __DIR__ . '/../../includes/request-validation.php';
 require_once __DIR__ . '/../../config/koneksi.php';
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -20,8 +21,14 @@ function excerptText(string $text, int $limit = 120): string
     return rtrim(substr($plain, 0, $limit)) . "...";
 }
 
-$searchTitle = cleanText((string) ($_GET["cari"] ?? ""));
-$publicPage = max(1, (int) ($_GET["bpage"] ?? 1));
+$searchInput = queryStringParam('cari', '', 200);
+$pageInput = queryPositiveIntParam('bpage', 1);
+if ($searchInput === null || $pageInput === null) {
+    http_response_code(400);
+    exit('Parameter pencarian tidak valid.');
+}
+$searchTitle = cleanText($searchInput);
+$publicPage = $pageInput;
 $publicPerPage = 9;
 $pubWhere = "LOWER(status)='publish'";
 $pubTypes = "";

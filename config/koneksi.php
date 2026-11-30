@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../includes/runtime-errors.php';
 date_default_timezone_set('Asia/Jakarta');
 
 /**
@@ -35,7 +36,7 @@ try {
     $koneksi = new mysqli($dbHost, $dbUser, $dbPass, $dbName);
     $koneksi->set_charset("utf8mb4");
 } catch (mysqli_sql_exception $e) {
-    error_log("Database connection failed: " . $e->getMessage());
+    error_log("Database connection failed: " . get_class($e));
     http_response_code(500);
     exit("Database connection unavailable.");
 }
@@ -47,7 +48,7 @@ if (!function_exists('logActivity')) {
     function logActivity(mysqli $koneksi, string $aktivitas, string $modul = '', string $keterangan = ''): bool
     {
         if (session_status() === PHP_SESSION_NONE) {
-            @session_start();
+            require_once __DIR__ . '/../includes/session.php';
         }
         if (!isset($_SESSION['user_id'])) {
             return false;
@@ -119,13 +120,10 @@ register_shutdown_function(function() use ($koneksi) {
                 'mark_read', 'toggle', 'update_status', 'upload_doc', 'delete_doc',
                 'submit_request', 'check_ticket', 'upload_bukti_pembayaran', 'upload_bukti_kuesioner'
             ];
-            $rawAction = (string) ($_POST['action'] ?? 'submit');
-            $action    = in_array($rawAction, $allowedActions, true)
+            $rawAction = $_POST['action'] ?? 'submit';
+            $action = is_string($rawAction) && in_array($rawAction, $allowedActions, true)
                 ? $rawAction
-                : preg_replace('/[^a-zA-Z0-9_-]/', '', $rawAction);
-            if ($action === '') {
-                $action = 'submit';
-            }
+                : 'submit';
 
             $aktivitas  = "Memproses " . ucfirst($action) . " data";
             $keterangan = "Pengguna melakukan aksi '" . $action . "' pada menu " . $modulName;

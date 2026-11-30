@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../includes/runtime-errors.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 
@@ -289,8 +291,8 @@ function checkImageExists(string $url): array
             CURLOPT_TIMEOUT        => 15,
             CURLOPT_CONNECTTIMEOUT => 8,
             CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT      => 'Mozilla/5.0 (compatible; BMKG-Client/1.0)',
         ]);
 
@@ -361,8 +363,8 @@ function downloadImagesToCache(array $imagesToDownload): void
             CURLOPT_TIMEOUT         => 20,
             CURLOPT_CONNECTTIMEOUT  => 6,
             CURLOPT_FOLLOWLOCATION  => true,
-            CURLOPT_SSL_VERIFYPEER  => false,
-            CURLOPT_SSL_VERIFYHOST  => false,
+            CURLOPT_SSL_VERIFYPEER  => true,
+            CURLOPT_SSL_VERIFYHOST  => 2,
             CURLOPT_USERAGENT       => 'Mozilla/5.0 (compatible; BMKG-Client/1.0)',
         ]);
 
@@ -444,7 +446,8 @@ function requestURL(string $url, string $etag = '', string $lastModified = ''): 
         CURLOPT_TIMEOUT        => 15,
         CURLOPT_CONNECTTIMEOUT => 8,
         CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HTTPHEADER     => $httpHeaders,
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (compatible; BMKG-Client/1.0)',
         CURLOPT_HEADERFUNCTION => function ($curl, $header) use (&$responseHeaders) {
@@ -497,7 +500,8 @@ function requestMultipleURLs(array $urls): array
             CURLOPT_TIMEOUT        => 15,
             CURLOPT_CONNECTTIMEOUT => 8,
             CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_HTTPHEADER     => ['Accept: application/xml, text/xml, */*'],
             CURLOPT_USERAGENT      => 'Mozilla/5.0 (compatible; BMKG-Client/1.0)'
         ]);
@@ -565,7 +569,8 @@ function requestNowcastingApi(string $url, string $apiKey): array
         CURLOPT_TIMEOUT        => 30,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HTTPHEADER     => [
             'Accept: application/json',
             'X-API-KEY: ' . $apiKey,
@@ -666,7 +671,7 @@ if (
     stripos($providerMessage, 'Tidak ada peringatan dini cuaca aktif') !== false
 ) {
     saveCache($CACHE_FILE, []);
-    responseJson(true, $providerMessage, [
+    responseJson(true, 'Tidak ada peringatan dini cuaca aktif.', [
         'source'     => 'BMKG_NOWCASTING_API',
         'wilayah'    => $NAMA_WILAYAH,
         'peringatan' => [],
@@ -674,15 +679,9 @@ if (
 }
 
 if ($nowcastRequest['error'] !== '' || $nowcastRequest['http_code'] !== 200) {
-    if ($providerMessage === '') {
-        $providerMessage = trim(strip_tags((string) $nowcastRequest['response']));
-    }
-
     responseJson(false, 'Gagal mengambil data nowcasting BMKG.', [
         'http_code'       => $nowcastRequest['http_code'],
-        'error'           => $nowcastRequest['error'],
         'content_type'    => $nowcastRequest['content_type'],
-        'provider_message' => substr($providerMessage, 0, 300),
     ], 502);
 }
 
@@ -795,7 +794,7 @@ $rssRequest = requestURL($RSS_URL, $etag, $lastModified);
 if (!empty($rssRequest['error'])) {
     flock($lockHandle, LOCK_UN);
     fclose($lockHandle);
-    responseJson(false, 'Gagal koneksi ke RSS BMKG: ' . $rssRequest['error'], null, 500);
+    responseJson(false, 'Gagal koneksi ke RSS BMKG.', null, 502);
 }
 
 /*

@@ -492,7 +492,8 @@ function processHotspotUpload(array $file, string $uploadDirFs, string $uploadDi
         parseHotspotFile($targetFs);
     } catch (Throwable $e) {
         @unlink($targetFs);
-        $errors[] = $e->getMessage();
+        logApplicationFailure($e);
+        $errors[] = "Isi file hotspot tidak valid atau tidak dapat dibaca.";
         return "";
     }
 
@@ -776,7 +777,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         $rows = parseHotspotFile(__DIR__ . "/../../public/" . ltrim($filePath, "/"));
                         insertHotspotPoints($koneksi, $id, $rows);
                     } catch (Throwable $e) {
-                        $_SESSION["flash_message"] = "Data diperbarui tetapi gagal memproses titik: " . $e->getMessage();
+                        logApplicationFailure($e);
+                        $_SESSION["flash_message"] = "Data diperbarui, tetapi isi file hotspot tidak dapat diproses.";
                         $_SESSION["flash_type"] = "error";
                         header("Location: " . BASE_PATH . "/dashboard/hotspot");
                         exit;
@@ -813,6 +815,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         throw new RuntimeException("Gagal menyimpan titik koordinat.");
                     }
                 } catch (Throwable $e) {
+                    logApplicationFailure($e);
                     deleteHotspotPoints($koneksi, $datasetId);
                     $stmtDelFall = $koneksi->prepare("DELETE FROM hotspot_dataset WHERE id = ?");
                     if ($stmtDelFall) {
@@ -821,7 +824,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         $stmtDelFall->close();
                     }
                     deleteUploadedFile($filePath);
-                    $_SESSION["flash_message"] = $e->getMessage();
+                    $_SESSION["flash_message"] = "Isi file hotspot tidak valid atau tidak dapat diproses.";
                     $_SESSION["flash_type"] = "error";
                     header("Location: " . BASE_PATH . "/dashboard/hotspot");
                     exit;
@@ -1898,7 +1901,7 @@ include __DIR__ . '/../../includes/header.php';
 
 <script>
 window.HOTSPOT_MAP = {
-    points: <?php echo json_encode($mapPoints, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,
+    points: <?php echo json_encode($mapPoints, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
     center: [-1.61, 103.61],
     zoom: 8
 };

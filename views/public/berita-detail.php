@@ -2,6 +2,8 @@
 $pageTitle = "Detail Berita - Website Informasi BMKG";
 require_once __DIR__ . '/../../config/koneksi.php';
 
+require_once __DIR__ . '/../../includes/request-validation.php';
+
 function normalizeArticleText(string $text): string
 {
     $text = trim((string) $text);
@@ -75,7 +77,11 @@ function getExistingBeritaImagePaths(?string $value, string $publicRootDir): arr
     return $existingPaths;
 }
 
-$id = (int) ($_GET["id"] ?? 0);
+$id = queryPositiveIntParam('id', 0);
+if ($id === null) {
+    http_response_code(400);
+    exit('ID tidak valid.');
+}
 $item = null;
 
 if ($id > 0) {

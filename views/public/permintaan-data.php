@@ -4,18 +4,13 @@ require_once __DIR__ . '/../../config/koneksi.php';
 require_once __DIR__ . '/../../includes/csrf.php';
 require_once __DIR__ . '/../../includes/ikm.php';
 require_once __DIR__ . '/../../includes/permintaan-data-ticket-security.php';
+require_once __DIR__ . '/../../includes/permintaan-data-files.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$uploadDirFs = __DIR__ . "/../../public/assets/uploads/permintaan-data";
-$uploadDirWeb = "assets/uploads/permintaan-data";
 $maxPdfBytes = 20 * 1024 * 1024;
-
-if (!is_dir($uploadDirFs)) {
-    @mkdir($uploadDirFs, 0775, true);
-}
 
 $message = null;
 $messageType = "info";
@@ -32,53 +27,16 @@ function cleanText(string $value): string
     return is_string($value) ? $value : "";
 }
 
-function storePermintaanKtp(array $upload, string $uploadDirectory, int $maxBytes, array &$errors): string
+function storePermintaanKtp(array $upload, int $maxBytes, array &$errors): string
 {
-    $errorCode = (int) ($upload["error"] ?? UPLOAD_ERR_NO_FILE);
-    if ($errorCode !== UPLOAD_ERR_OK) {
-        $errors[] = $errorCode === UPLOAD_ERR_NO_FILE
-            ? "Upload Kartu Tanda Penduduk (KTP) wajib diisi."
-            : "Upload KTP gagal. Silakan coba kembali.";
-        return "";
-    }
-    if ((int) ($upload["size"] ?? 0) > $maxBytes) {
-        $errors[] = "Ukuran file KTP terlalu besar. Maksimal 20MB.";
-        return "";
-    }
-
-    $tmpPath = (string) ($upload["tmp_name"] ?? "");
-    $extension = strtolower(pathinfo((string) ($upload["name"] ?? ""), PATHINFO_EXTENSION));
-    $mimeExtensions = [
-        "application/pdf" => ["pdf"],
-        "image/jpeg" => ["jpg", "jpeg"],
-        "image/png" => ["png"],
-        "image/webp" => ["webp"],
-    ];
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    if ($finfo === false) {
-        $errors[] = "Tipe file KTP tidak dapat diperiksa.";
-        return "";
-    }
-    $mime = finfo_file($finfo, $tmpPath);
-    finfo_close($finfo);
-
-    if (!is_string($mime) || !isset($mimeExtensions[$mime]) || !in_array($extension, $mimeExtensions[$mime], true)) {
-        $errors[] = "KTP harus berformat PDF, JPG, PNG, atau WEBP.";
-        return "";
-    }
-
-    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0770, true) && !is_dir($uploadDirectory)) {
-        $errors[] = "Folder penyimpanan KTP tidak dapat disiapkan.";
-        return "";
-    }
-
-    $fileName = "ktp-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $extension;
-    if (!move_uploaded_file($tmpPath, $uploadDirectory . DIRECTORY_SEPARATOR . $fileName)) {
-        $errors[] = "Gagal menyimpan file KTP.";
-        return "";
-    }
-
-    return $fileName;
+    return storePermintaanPrivateUpload(
+        $upload,
+        "ktp",
+        $maxBytes,
+        "ktp",
+        $errors,
+        "Upload Kartu Tanda Penduduk (KTP) wajib diisi."
+    );
 }
 
 function cleanMultiline(string $value): string
@@ -106,7 +64,7 @@ function formatTanggalIndoPublic(string $date): string
 function formatTanggalUnggahHasilPenelitian(string $filePath): string
 {
     $fileName = basename($filePath);
-    if (preg_match('/^hasil-penelitian-(\d{14})-[a-f0-9]{8}\.pdf$/i', $fileName, $matches) !== 1) {
+    if (preg_match('/^hasil-penelitian-(\d{14})-[a-f0-9]{8,32}\.pdf$/i', $fileName, $matches) !== 1) {
         return "Tanggal unggah tidak tersedia";
     }
 
@@ -118,45 +76,17 @@ function formatTanggalUnggahHasilPenelitian(string $filePath): string
     return formatTanggalIndoPublic($uploadedAt->format("Y-m-d"));
 }
 
-function storePermintaanPdfUpload(array $upload, string $uploadDirectory, string $filePrefix, int $maxBytes, bool $required, array &$errors, string $requiredMessage, string $relativeDirectory = "assets/uploads/permintaan-data"): string
+function storePermintaanPdfUpload(array $upload, string $filePrefix, int $maxBytes, bool $required, array &$errors, string $requiredMessage): string
 {
-    $errorCode = (int) ($upload["error"] ?? UPLOAD_ERR_NO_FILE);
-    if ($errorCode === UPLOAD_ERR_NO_FILE && !$required) {
-        return "";
-    }
-    if ($errorCode !== UPLOAD_ERR_OK) {
-        $errors[] = $errorCode === UPLOAD_ERR_NO_FILE ? $requiredMessage : "Upload dokumen PDF gagal. Silakan coba kembali.";
-        return "";
-    }
-    if ((int) ($upload["size"] ?? 0) > $maxBytes) {
-        $errors[] = "Ukuran dokumen PDF terlalu besar. Maksimal 20MB.";
-        return "";
-    }
-
-    $tmpPath = (string) ($upload["tmp_name"] ?? "");
-    $extension = strtolower(pathinfo((string) ($upload["name"] ?? ""), PATHINFO_EXTENSION));
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    if ($finfo === false) {
-        $errors[] = "Tipe dokumen PDF tidak dapat diperiksa.";
-        return "";
-    }
-    $mime = finfo_file($finfo, $tmpPath);
-    finfo_close($finfo);
-    if ($extension !== "pdf" || $mime !== "application/pdf") {
-        $errors[] = "Dokumen harus berformat PDF.";
-        return "";
-    }
-
-    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0770, true) && !is_dir($uploadDirectory)) {
-        $errors[] = "Folder penyimpanan dokumen tidak dapat disiapkan.";
-        return "";
-    }
-    $fileName = $filePrefix . "-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . ".pdf";
-    if (!move_uploaded_file($tmpPath, $uploadDirectory . DIRECTORY_SEPARATOR . $fileName)) {
-        $errors[] = "Gagal menyimpan dokumen PDF.";
-        return "";
-    }
-    return trim($relativeDirectory, "/") . "/" . $fileName;
+    return storePermintaanPrivateUpload(
+        $upload,
+        $filePrefix,
+        $maxBytes,
+        "pdf",
+        $errors,
+        $requiredMessage,
+        $required
+    );
 }
 
 function ensurePermintaanDataTable(mysqli $koneksi): void
@@ -330,70 +260,31 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($periodeWaktu === "") $errors[] = "Periode/tanggal/jam wajib diisi.";
         if ($lokasiWilayah === "") $errors[] = "Lokasi/Wilayah wajib diisi.";
 
-        $suratPath = "";
-        $fileKtp = "";
-        $hasNewFile = isset($_FILES["surat_permohonan"]) && is_array($_FILES["surat_permohonan"]) && (($_FILES["surat_permohonan"]["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE);
-        if (!$hasNewFile) {
-            $errors[] = "Upload Surat Permohonan (PDF) wajib diisi.";
-        } else {
-            if (($_FILES["surat_permohonan"]["error"] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-                $errors[] = "Upload surat gagal. Kode error: " . (int) ($_FILES["surat_permohonan"]["error"] ?? 0);
-            } elseif (($_FILES["surat_permohonan"]["size"] ?? 0) > $maxPdfBytes) {
-                $errors[] = "Ukuran surat terlalu besar. Maksimal 20MB.";
-            } else {
-                $tmpPath = (string) ($_FILES["surat_permohonan"]["tmp_name"] ?? "");
-                $originalName = (string) ($_FILES["surat_permohonan"]["name"] ?? "");
-                $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-                $mime = (string) (mime_content_type($tmpPath) ?: "");
-                if ($ext !== "pdf" || $mime !== "application/pdf") {
-                    $errors[] = "Surat permohonan harus berformat PDF.";
-                } else {
-                    $fileName = "permintaan-data-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . ".pdf";
-                    $targetFs = $uploadDirFs . "/" . $fileName;
-                    if (@move_uploaded_file($tmpPath, $targetFs)) {
-                        $suratPath = $uploadDirWeb . "/" . $fileName;
-                    } else {
-                        $errors[] = "Gagal menyimpan file surat.";
-                    }
-                }
-            }
-        }
+        $suratPath = storePermintaanPrivateUpload(
+            is_array($_FILES["surat_permohonan"] ?? null) ? $_FILES["surat_permohonan"] : [],
+            "permintaan-data",
+            $maxPdfBytes,
+            "pdf",
+            $errors,
+            "Upload Surat Permohonan (PDF) wajib diisi."
+        );
 
-        $proposalPath = "";
-        $hasProposalFile = isset($_FILES["proposal"]) && is_array($_FILES["proposal"]) && (($_FILES["proposal"]["error"] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE);
-        if ($tarifNolRupiah === 1 && !$hasProposalFile) {
-            $errors[] = "Proposal wajib diunggah untuk permintaan tarif nol rupiah.";
-        }
-        if ($hasProposalFile) {
-            if (($_FILES["proposal"]["error"] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-                $errors[] = "Upload proposal gagal. Kode error: " . (int) ($_FILES["proposal"]["error"] ?? 0);
-            } elseif (($_FILES["proposal"]["size"] ?? 0) > $maxPdfBytes) {
-                $errors[] = "Ukuran proposal terlalu besar. Maksimal 20MB.";
-            } else {
-                $tmpPropPath = (string) ($_FILES["proposal"]["tmp_name"] ?? "");
-                $propOrigName = (string) ($_FILES["proposal"]["name"] ?? "");
-                $propExt = strtolower(pathinfo($propOrigName, PATHINFO_EXTENSION));
-                $allowedPropExts = ["pdf", "doc", "docx", "jpg", "jpeg", "png"];
-                if (!in_array($propExt, $allowedPropExts, true)) {
-                    $errors[] = "Proposal harus berformat PDF, Word (DOC/DOCX), atau Gambar (JPG/PNG).";
-                } else {
-                    $propFileName = "proposal-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $propExt;
-                    $propTargetFs = $uploadDirFs . "/" . $propFileName;
-                    if (@move_uploaded_file($tmpPropPath, $propTargetFs)) {
-                        $proposalPath = $uploadDirWeb . "/" . $propFileName;
-                    } else {
-                        $errors[] = "Gagal menyimpan file proposal.";
-                    }
-                }
-            }
-        }
+        $proposalRequired = $tarifNolRupiah === 1;
+        $proposalPath = storePermintaanPrivateUpload(
+            is_array($_FILES["proposal"] ?? null) ? $_FILES["proposal"] : [],
+            "proposal",
+            $maxPdfBytes,
+            "proposal",
+            $errors,
+            "Proposal wajib diunggah untuk permintaan tarif nol rupiah.",
+            $proposalRequired
+        );
 
         $suratTarifNolPath = "";
         $suratPernyataanNolPath = "";
         if ($tarifNolRupiah === 1) {
             $suratTarifNolPath = storePermintaanPdfUpload(
                 is_array($_FILES["surat_tarif_nol_rupiah"] ?? null) ? $_FILES["surat_tarif_nol_rupiah"] : [],
-                $uploadDirFs,
                 "surat-tarif-nol-rupiah",
                 $maxPdfBytes,
                 true,
@@ -402,7 +293,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             );
             $suratPernyataanNolPath = storePermintaanPdfUpload(
                 is_array($_FILES["surat_pernyataan_nol_rupiah"] ?? null) ? $_FILES["surat_pernyataan_nol_rupiah"] : [],
-                $uploadDirFs,
                 "surat-pernyataan-nol-rupiah",
                 $maxPdfBytes,
                 true,
@@ -411,25 +301,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             );
         }
 
-        $ktpUploadDirectory = __DIR__ . "/../../storage/permintaan-data-ktp";
         $fileKtp = storePermintaanKtp(
             is_array($_FILES["file_ktp"] ?? null) ? $_FILES["file_ktp"] : [],
-            $ktpUploadDirectory,
             $maxPdfBytes,
             $errors
         );
 
         if (count($errors) > 0) {
-            foreach ([$suratPath, $proposalPath, $suratTarifNolPath, $suratPernyataanNolPath] as $uploadedPath) {
+            foreach ([
+                [$suratPath, "surat_permohonan"],
+                [$proposalPath, "proposal"],
+                [$suratTarifNolPath, "surat_tarif_nol_rupiah"],
+                [$suratPernyataanNolPath, "surat_pernyataan_nol_rupiah"],
+                [$fileKtp, "file_ktp"],
+            ] as [$uploadedPath, $field]) {
                 if ($uploadedPath !== "") {
-                    $uploadedFile = __DIR__ . "/../../public/" . ltrim($uploadedPath, "/");
-                    if (is_file($uploadedFile)) {
-                        unlink($uploadedFile);
-                    }
+                    deletePermintaanStoredFile($uploadedPath, $field);
                 }
-            }
-            if ($fileKtp !== "" && is_file($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp)) {
-                unlink($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp);
             }
             $_SESSION["flash_message"] = implode(" ", $errors);
             $_SESSION["flash_type"] = "error";
@@ -454,31 +342,31 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     header("Location: " . BASE_PATH . "/permintaan-data?success=1");
                     exit;
                 } else {
-                    foreach ([$suratPath, $proposalPath, $suratTarifNolPath, $suratPernyataanNolPath] as $uploadedPath) {
+                    foreach ([
+                        [$suratPath, "surat_permohonan"],
+                        [$proposalPath, "proposal"],
+                        [$suratTarifNolPath, "surat_tarif_nol_rupiah"],
+                        [$suratPernyataanNolPath, "surat_pernyataan_nol_rupiah"],
+                        [$fileKtp, "file_ktp"],
+                    ] as [$uploadedPath, $field]) {
                         if ($uploadedPath !== "") {
-                            $uploadedFile = __DIR__ . "/../../public/" . ltrim($uploadedPath, "/");
-                            if (is_file($uploadedFile)) {
-                                unlink($uploadedFile);
-                            }
+                            deletePermintaanStoredFile($uploadedPath, $field);
                         }
-                    }
-                    if ($fileKtp !== "" && is_file($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp)) {
-                        unlink($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp);
                     }
                     $_SESSION["flash_message"] = "Gagal menyimpan permintaan data.";
                     $_SESSION["flash_type"] = "error";
                 }
             } else {
-                foreach ([$suratPath, $proposalPath, $suratTarifNolPath, $suratPernyataanNolPath] as $uploadedPath) {
+                foreach ([
+                    [$suratPath, "surat_permohonan"],
+                    [$proposalPath, "proposal"],
+                    [$suratTarifNolPath, "surat_tarif_nol_rupiah"],
+                    [$suratPernyataanNolPath, "surat_pernyataan_nol_rupiah"],
+                    [$fileKtp, "file_ktp"],
+                ] as [$uploadedPath, $field]) {
                     if ($uploadedPath !== "") {
-                        $uploadedFile = __DIR__ . "/../../public/" . ltrim($uploadedPath, "/");
-                        if (is_file($uploadedFile)) {
-                            unlink($uploadedFile);
-                        }
+                        deletePermintaanStoredFile($uploadedPath, $field);
                     }
-                }
-                if ($fileKtp !== "" && is_file($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp)) {
-                    unlink($ktpUploadDirectory . DIRECTORY_SEPARATOR . $fileKtp);
                 }
                 $_SESSION["flash_message"] = "Gagal menyiapkan penyimpanan permintaan data.";
                 $_SESSION["flash_type"] = "error";
@@ -489,52 +377,72 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if ($action === "upload_bukti_pembayaran") {
-        $tiketNo = cleanText((string) ($_POST["nomor_tiket"] ?? ""));
+        $tiketNo = normalizePermintaanTicketNumber((string) ($_POST["nomor_tiket"] ?? ""));
+        if ($tiketNo === null) {
+            $_SESSION["flash_message"] = "Format e-ticket tidak valid.";
+            $_SESSION["flash_type"] = "error";
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
+        }
+
+        $stmtPaymentTicket = $koneksi->prepare(
+            "SELECT id, status_permintaan, bukti_pembayaran FROM permintaan_data WHERE nomor_tiket = ? LIMIT 1"
+        );
+        if (!$stmtPaymentTicket) {
+            http_response_code(500);
+            exit("Gagal memeriksa status permintaan.");
+        }
+        $stmtPaymentTicket->bind_param("s", $tiketNo);
+        if (!$stmtPaymentTicket->execute()) {
+            $stmtPaymentTicket->close();
+            http_response_code(500);
+            exit("Gagal memeriksa status permintaan.");
+        }
+        $paymentTicketResult = $stmtPaymentTicket->get_result();
+        if (!($paymentTicketResult instanceof mysqli_result)) {
+            $stmtPaymentTicket->close();
+            http_response_code(500);
+            exit("Gagal membaca status permintaan.");
+        }
+        $paymentTicket = $paymentTicketResult->fetch_assoc();
+        $paymentTicketResult->free();
+        $stmtPaymentTicket->close();
+
+        if (!is_array($paymentTicket) || ($paymentTicket["status_permintaan"] ?? "") !== "Konfirmasi Pembayaran PNBP") {
+            $_SESSION["flash_message"] = "Tiket tidak ditemukan atau belum berada pada tahap pembayaran.";
+            $_SESSION["flash_type"] = "error";
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
+        }
         
         $errors = [];
-        $filePath = "";
-        
-        $hasFile = isset($_FILES["bukti_pembayaran"]) && is_array($_FILES["bukti_pembayaran"]) && ($_FILES["bukti_pembayaran"]["error"] !== UPLOAD_ERR_NO_FILE);
-        if (!$hasFile) {
-            $errors[] = "File bukti pembayaran wajib diunggah.";
-        } else {
-            if ($_FILES["bukti_pembayaran"]["error"] !== UPLOAD_ERR_OK) {
-                $errors[] = "Gagal mengunggah file. Error code: " . $_FILES["bukti_pembayaran"]["error"];
-            } else {
-                $tmpPath = $_FILES["bukti_pembayaran"]["tmp_name"];
-                $origName = $_FILES["bukti_pembayaran"]["name"];
-                $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                $allowed = ["pdf", "jpg", "jpeg", "png"];
-                if (!in_array($ext, $allowed, true)) {
-                    $errors[] = "File harus berformat PDF atau Gambar (JPG/PNG).";
-                } else {
-                    $newFileName = "pembayaran-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $ext;
-                    $uploadDirBukti = __DIR__ . "/../../public/assets/uploads/bukti-pembayaran";
-                    if (!is_dir($uploadDirBukti)) {
-                        @mkdir($uploadDirBukti, 0775, true);
-                    }
-                    $targetFs = $uploadDirBukti . "/" . $newFileName;
-                    if (@move_uploaded_file($tmpPath, $targetFs)) {
-                        $filePath = "assets/uploads/bukti-pembayaran/" . $newFileName;
-                    } else {
-                        $errors[] = "Gagal menyimpan berkas di server.";
-                    }
-                }
-            }
-        }
+        $filePath = storePermintaanPrivateUpload(
+            is_array($_FILES["bukti_pembayaran"] ?? null) ? $_FILES["bukti_pembayaran"] : [],
+            "pembayaran",
+            5 * 1024 * 1024,
+            "evidence",
+            $errors,
+            "File bukti pembayaran wajib diunggah."
+        );
 
         if (count($errors) > 0) {
             $_SESSION["flash_message"] = implode(" ", $errors);
             $_SESSION["flash_type"] = "error";
         } else {
+            $ok = false;
             $stmt = $koneksi->prepare("UPDATE permintaan_data SET bukti_pembayaran = ? WHERE nomor_tiket = ?");
             if ($stmt) {
                 $stmt->bind_param("ss", $filePath, $tiketNo);
                 $ok = $stmt->execute();
                 $stmt->close();
-                $_SESSION["flash_message"] = $ok ? "Bukti pembayaran berhasil diunggah." : "Gagal menyimpan bukti pembayaran.";
-                $_SESSION["flash_type"] = $ok ? "success" : "error";
             }
+            if ($ok) {
+                deletePermintaanStoredFile((string) ($paymentTicket["bukti_pembayaran"] ?? ""), "bukti_pembayaran");
+            } else {
+                deletePermintaanStoredFile($filePath, "bukti_pembayaran");
+            }
+            $_SESSION["flash_message"] = $ok ? "Bukti pembayaran berhasil diunggah." : "Gagal menyimpan bukti pembayaran.";
+            $_SESSION["flash_type"] = $ok ? "success" : "error";
         }
         $_SESSION["searched_ticket_no"] = $tiketNo;
         header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
@@ -542,80 +450,85 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if ($action === "upload_bukti_kuesioner") {
-        $tiketNo = cleanText((string) ($_POST["nomor_tiket"] ?? ""));
+        $tiketNo = normalizePermintaanTicketNumber((string) ($_POST["nomor_tiket"] ?? ""));
+        if ($tiketNo === null) {
+            $_SESSION["flash_message"] = "Format e-ticket tidak valid.";
+            $_SESSION["flash_type"] = "error";
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
+        }
+
+        $stmtTicket = $koneksi->prepare(
+            "SELECT id, tarif_nol_rupiah, status_permintaan, file_data, tenggat_hasil_penelitian, bukti_kuesioner
+             FROM permintaan_data WHERE nomor_tiket = ? LIMIT 1"
+        );
+        if (!$stmtTicket) {
+            http_response_code(500);
+            exit("Gagal memeriksa status permintaan.");
+        }
+        $stmtTicket->bind_param("s", $tiketNo);
+        if (!$stmtTicket->execute()) {
+            $stmtTicket->close();
+            http_response_code(500);
+            exit("Gagal memeriksa status permintaan.");
+        }
+        $ticketResult = $stmtTicket->get_result();
+        if (!($ticketResult instanceof mysqli_result)) {
+            $stmtTicket->close();
+            http_response_code(500);
+            exit("Gagal membaca status permintaan.");
+        }
+        $ticketRow = $ticketResult->fetch_assoc();
+        $ticketResult->free();
+        $stmtTicket->close();
+
+        if (!is_array($ticketRow) || ($ticketRow["status_permintaan"] ?? "") !== "Pengisian Kuesioner") {
+            $_SESSION["flash_message"] = "Tiket tidak ditemukan atau belum berada pada tahap pengisian kuesioner.";
+            $_SESSION["flash_type"] = "error";
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
+        }
+        $isZeroRate = (int) ($ticketRow["tarif_nol_rupiah"] ?? 0) === 1;
+        if ($isZeroRate && (
+            trim((string) ($ticketRow["file_data"] ?? "")) === ""
+            || trim((string) ($ticketRow["tenggat_hasil_penelitian"] ?? "")) === ""
+        )) {
+            $_SESSION["flash_message"] = "Berkas data dan tenggat hasil penelitian belum tersedia. Silakan hubungi petugas.";
+            $_SESSION["flash_type"] = "error";
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
+        }
         
         $errors = [];
-        $filePath = "";
-        
-        $hasFile = isset($_FILES["bukti_kuesioner"]) && is_array($_FILES["bukti_kuesioner"]) && ($_FILES["bukti_kuesioner"]["error"] !== UPLOAD_ERR_NO_FILE);
-        if (!$hasFile) {
-            $errors[] = "File bukti kuesioner wajib diunggah.";
-        } else {
-            if ($_FILES["bukti_kuesioner"]["error"] !== UPLOAD_ERR_OK) {
-                $errors[] = "Gagal mengunggah file. Error code: " . $_FILES["bukti_kuesioner"]["error"];
-            } else {
-                $tmpPath = $_FILES["bukti_kuesioner"]["tmp_name"];
-                $origName = $_FILES["bukti_kuesioner"]["name"];
-                $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                $allowed = ["pdf", "jpg", "jpeg", "png"];
-                if (!in_array($ext, $allowed, true)) {
-                    $errors[] = "File harus berformat PDF atau Gambar (JPG/PNG).";
-                } else {
-                    $newFileName = "kuesioner-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $ext;
-                    $uploadDirBukti = __DIR__ . "/../../public/assets/uploads/bukti-kuesioner";
-                    if (!is_dir($uploadDirBukti)) {
-                        @mkdir($uploadDirBukti, 0775, true);
-                    }
-                    $targetFs = $uploadDirBukti . "/" . $newFileName;
-                    if (@move_uploaded_file($tmpPath, $targetFs)) {
-                        $filePath = "assets/uploads/bukti-kuesioner/" . $newFileName;
-                    } else {
-                        $errors[] = "Gagal menyimpan berkas di server.";
-                    }
-                }
-            }
-        }
+        $filePath = storePermintaanPrivateUpload(
+            is_array($_FILES["bukti_kuesioner"] ?? null) ? $_FILES["bukti_kuesioner"] : [],
+            "kuesioner",
+            5 * 1024 * 1024,
+            "evidence",
+            $errors,
+            "File bukti kuesioner wajib diunggah."
+        );
 
         if (count($errors) > 0) {
             $_SESSION["flash_message"] = implode(" ", $errors);
             $_SESSION["flash_type"] = "error";
         } else {
-            $isZeroRate = false;
-            $ticketStatus = "";
-            $stmtTicket = $koneksi->prepare("SELECT tarif_nol_rupiah, status_permintaan, file_data, tenggat_hasil_penelitian FROM permintaan_data WHERE nomor_tiket = ? LIMIT 1");
-            if ($stmtTicket) {
-                $stmtTicket->bind_param("s", $tiketNo);
-                $stmtTicket->execute();
-                $ticketResult = $stmtTicket->get_result();
-                $ticketRow = $ticketResult ? $ticketResult->fetch_assoc() : null;
-                if ($ticketRow) {
-                    $isZeroRate = (int) ($ticketRow["tarif_nol_rupiah"] ?? 0) === 1;
-                    $ticketStatus = (string) ($ticketRow["status_permintaan"] ?? "");
-                }
-                if ($ticketResult) $ticketResult->free();
-                $stmtTicket->close();
-            }
             $ok = false;
-            if ($ticketStatus !== "Pengisian Kuesioner") {
-                $errors[] = "Permintaan ini belum berada pada tahap pengisian kuesioner.";
-            } elseif ($isZeroRate && (trim((string) ($ticketRow["file_data"] ?? "")) === "" || trim((string) ($ticketRow["tenggat_hasil_penelitian"] ?? "")) === "")) {
-                $errors[] = "Berkas data dan tenggat hasil penelitian belum tersedia. Silakan hubungi petugas.";
-            } else {
-                $nextStatus = $isZeroRate ? "Terima Data & Unggah Hasil" : "Terima data & Selesai";
-                $requestStatus = $isZeroRate ? "belum selesai" : "selesai";
-                $stmt = $koneksi->prepare("UPDATE permintaan_data SET bukti_kuesioner = ?, status_permintaan = ?, status = ? WHERE nomor_tiket = ? AND status_permintaan = 'Pengisian Kuesioner'");
-                if ($stmt) {
-                    $stmt->bind_param("ssss", $filePath, $nextStatus, $requestStatus, $tiketNo);
-                    $ok = $stmt->execute() && $stmt->affected_rows === 1;
-                    $stmt->close();
-                }
-                if (!$ok) {
-                    $errors[] = "Gagal menyimpan bukti kuesioner. Silakan coba kembali.";
-                }
+            $nextStatus = $isZeroRate ? "Terima Data & Unggah Hasil" : "Terima data & Selesai";
+            $requestStatus = $isZeroRate ? "belum selesai" : "selesai";
+            $stmt = $koneksi->prepare("UPDATE permintaan_data SET bukti_kuesioner = ?, status_permintaan = ?, status = ? WHERE nomor_tiket = ? AND status_permintaan = 'Pengisian Kuesioner'");
+            if ($stmt) {
+                $stmt->bind_param("ssss", $filePath, $nextStatus, $requestStatus, $tiketNo);
+                $ok = $stmt->execute() && $stmt->affected_rows === 1;
+                $stmt->close();
             }
-            if (count($errors) > 0 && $filePath !== "") {
-                $savedFile = __DIR__ . "/../../public/" . ltrim($filePath, "/");
-                if (is_file($savedFile)) unlink($savedFile);
+            if (!$ok) {
+                $errors[] = "Gagal menyimpan bukti kuesioner. Silakan coba kembali.";
+            }
+            if (count($errors) > 0) {
+                deletePermintaanStoredFile($filePath, "bukti_kuesioner");
+            } else {
+                deletePermintaanStoredFile((string) ($ticketRow["bukti_kuesioner"] ?? ""), "bukti_kuesioner");
             }
             $_SESSION["flash_message"] = count($errors) > 0
                 ? implode(" ", $errors)
@@ -630,7 +543,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if ($action === "upload_hasil_penelitian") {
-        $tiketNo = cleanText((string) ($_POST["nomor_tiket"] ?? ""));
+        $tiketNo = normalizePermintaanTicketNumber((string) ($_POST["nomor_tiket"] ?? ""));
+        if ($tiketNo === null) {
+            $_SESSION["flash_message"] = "Format e-ticket tidak valid.";
+            $_SESSION["flash_type"] = "error";
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
+        }
         $errors = [];
         $isZeroRate = false;
         $ticketStatus = "";
@@ -660,13 +579,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if (count($errors) === 0) {
             $filePath = storePermintaanPdfUpload(
                 is_array($_FILES["file_hasil_penelitian"] ?? null) ? $_FILES["file_hasil_penelitian"] : [],
-                __DIR__ . "/../../public/assets/uploads/hasil-penelitian",
                 "hasil-penelitian",
                 $maxPdfBytes,
                 true,
                 $errors,
-                "File hasil penelitian wajib diunggah.",
-                "assets/uploads/hasil-penelitian"
+                "File hasil penelitian wajib diunggah."
             );
         }
 
@@ -680,10 +597,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
             if (!$ok) {
                 $errors[] = "Gagal menyimpan hasil penelitian. Silakan coba kembali.";
-                if ($filePath !== "") {
-                    $savedFile = __DIR__ . "/../../public/" . ltrim($filePath, "/");
-                    if (is_file($savedFile)) unlink($savedFile);
-                }
+                deletePermintaanStoredFile($filePath, "file_hasil_penelitian");
             }
         }
 
@@ -700,7 +614,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if ($action === "check_ticket") {
-        $tiketNo = cleanText((string) ($_POST["ticket_no"] ?? ""));
+        $tiketNo = normalizePermintaanTicketNumber((string) ($_POST["ticket_no"] ?? ""));
+        if ($tiketNo === null) {
+            unset($_SESSION["searched_ticket_no"]);
+            $_SESSION["flash_message"] = "Format e-ticket tidak valid.";
+            $_SESSION["flash_type"] = "error";
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
+        }
         $_SESSION["searched_ticket_no"] = $tiketNo;
         header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
         exit;
@@ -718,11 +639,15 @@ if ($docsRes instanceof mysqli_result) {
 }
 
 ensureIkmLinkTable($koneksi);
-$ikmLinks = getIkmLinks($koneksi);
+$primaryIkmLink = getPrimaryIkmLink($koneksi);
 
 // Cari tiket jika di-request
 $searchedTicket = null;
-$searchedTicketNo = cleanText((string) ($_SESSION["searched_ticket_no"] ?? ""));
+$searchedTicketNo = normalizePermintaanTicketNumber((string) ($_SESSION["searched_ticket_no"] ?? ""));
+if ($searchedTicketNo === null) {
+    unset($_SESSION["searched_ticket_no"]);
+    $searchedTicketNo = "";
+}
 if ($searchedTicketNo !== "") {
     $stmtFind = $koneksi->prepare("SELECT * FROM permintaan_data WHERE nomor_tiket = ? LIMIT 1");
     if ($stmtFind) {
@@ -737,8 +662,14 @@ if ($searchedTicketNo !== "") {
 
 // Success ticket details
 $successTicket = null;
+$successTicketNo = null;
 if (isset($_GET['success']) && $_GET['success'] === '1' && isset($_SESSION['success_ticket'])) {
-    $successTicketNo = $_SESSION['success_ticket'];
+    $successTicketNo = normalizePermintaanTicketNumber((string) $_SESSION['success_ticket']);
+    if ($successTicketNo === null) {
+        unset($_SESSION['success_ticket']);
+    }
+}
+if ($successTicketNo !== null) {
     $stmtSuccess = $koneksi->prepare("SELECT * FROM permintaan_data WHERE nomor_tiket = ? LIMIT 1");
     if ($stmtSuccess) {
         $stmtSuccess->bind_param("s", $successTicketNo);
@@ -880,7 +811,7 @@ include __DIR__ . '/../../includes/header.php';
                     <span style="color: #64748b; display: block; margin-bottom: 4px;">Lampiran Surat Permohonan</span>
                     <strong style="color: #1e293b;">
                         <?php if ($successTicket['surat_permohonan'] !== ""): ?>
-                            <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($successTicket['surat_permohonan'], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg><?php echo htmlspecialchars(basename($successTicket['surat_permohonan']), ENT_QUOTES, 'UTF-8'); ?></a>
+                            <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $successTicket['id'], 'surat_permohonan', true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0-2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg><?php echo htmlspecialchars(basename($successTicket['surat_permohonan']), ENT_QUOTES, 'UTF-8'); ?></a>
                         <?php else: ?>
                             -
                         <?php endif; ?>
@@ -890,7 +821,7 @@ include __DIR__ . '/../../includes/header.php';
                     <span style="color: #64748b; display: block; margin-bottom: 4px;">Proposal</span>
                     <strong style="color: #1e293b;">
                         <?php if (isset($successTicket['proposal']) && $successTicket['proposal'] !== null && $successTicket['proposal'] !== ""): ?>
-                            <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($successTicket['proposal'], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg><?php echo htmlspecialchars(basename($successTicket['proposal']), ENT_QUOTES, 'UTF-8'); ?></a>
+                            <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $successTicket['id'], 'proposal', true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg><?php echo htmlspecialchars(basename($successTicket['proposal']), ENT_QUOTES, 'UTF-8'); ?></a>
                         <?php else: ?>
                             -
                         <?php endif; ?>
@@ -1181,7 +1112,7 @@ include __DIR__ . '/../../includes/header.php';
                                     <?php if (isset($searchedTicket['file_instruksi']) && $searchedTicket['file_instruksi'] !== null && $searchedTicket['file_instruksi'] !== ""): ?>
                                         <div style="background: #fff; border: 1px solid #fde68a; padding: 15px; border-radius: 6px; margin-bottom: 20px; text-align: center;">
                             <span style="color: #78350f; display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 12px; font-weight: 700;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M9 7h6M9 11h4"/></svg> Informasi Tagihan &amp; Instruksi Pembayaran:</span>
-                                            <img src="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket['file_instruksi'], '/'), ENT_QUOTES, 'UTF-8'); ?>" alt="Instruksi Pembayaran PNBP" style="max-width: 100%; max-height: 350px; border-radius: 4px; border: 1px solid #e2e8f0; object-fit: contain; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+                                            <img src="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $searchedTicket['id'], 'file_instruksi', true), ENT_QUOTES, 'UTF-8'); ?>" alt="Instruksi Pembayaran PNBP" style="max-width: 100%; max-height: 350px; border-radius: 4px; border: 1px solid #e2e8f0; object-fit: contain; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
                                         </div>
                                     <?php endif; ?>
 
@@ -1190,7 +1121,7 @@ include __DIR__ . '/../../includes/header.php';
                                     <?php if ($searchedTicket['bukti_pembayaran'] !== null && $searchedTicket['bukti_pembayaran'] !== ""): ?>
                                         <div style="background: #fff; border: 1px solid #fef08a; padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 12px;">
                                             <span style="color: #666; display: block; margin-bottom: 4px;">Bukti yang telah diunggah sebelumnya:</span>
-                                            <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket['bukti_pembayaran'], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; font-weight: bold; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>Lihat Bukti Pembayaran</a>
+                                            <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $searchedTicket['id'], 'bukti_pembayaran', true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; font-weight: bold; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2 2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>Lihat Bukti Pembayaran</a>
                                         </div>
                                     <?php endif; ?>
 
@@ -1211,14 +1142,13 @@ include __DIR__ . '/../../includes/header.php';
                                     <p style="font-size: 12px; color: #1e40af; margin: 0 0 15px 0; line-height: 1.4;">Sebelum mengambil data Anda, silakan mengisi Survei Kepuasan Masyarakat di bawah ini terlebih dahulu dan unggah bukti pengisiannya.</p>
                                     
                                     <div class="ikm-request-survey-list">
-                                        <?php foreach ($ikmLinks as $link): ?>
+                                        <?php if (is_array($primaryIkmLink)): ?>
                                             <article class="ikm-request-survey">
-                                                <h3><?php echo htmlspecialchars((string) $link["judul"], ENT_QUOTES, "UTF-8"); ?></h3>
-                                                <a href="<?php echo htmlspecialchars((string) $link["link_url"], ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer">Mulai Survei</a>
+                                                <h3><?php echo htmlspecialchars((string) $primaryIkmLink["judul"], ENT_QUOTES, "UTF-8"); ?></h3>
+                                                <a href="<?php echo htmlspecialchars((string) $primaryIkmLink["link_url"], ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer">Mulai Survei</a>
                                             </article>
-                                        <?php endforeach; ?>
-                                        <?php if (!$ikmLinks): ?>
-                                            <p class="ikm-request-empty">Belum ada survei yang tersedia.</p>
+                                        <?php else: ?>
+                                            <p class="ikm-request-empty">Belum ada survei utama yang tersedia.</p>
                                         <?php endif; ?>
                                     </div>
  
@@ -1229,7 +1159,7 @@ include __DIR__ . '/../../includes/header.php';
                                         <?php if ($searchedTicket['bukti_kuesioner'] !== null && $searchedTicket['bukti_kuesioner'] !== ""): ?>
                                             <div style="background: #fff; border: 1px solid #bfdbfe; padding: 10px; border-radius: 6px; margin-bottom: 12px; font-size: 12px;">
                                                 <span style="color: #666; display: block; margin-bottom: 4px;">Bukti yang telah diunggah sebelumnya:</span>
-                                                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket['bukti_kuesioner'], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; font-weight: bold; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>Lihat Bukti Kuesioner</a>
+                                                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $searchedTicket['id'], 'bukti_kuesioner', true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; font-weight: bold; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2 2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>Lihat Bukti Kuesioner</a>
                                             </div>
                                         <?php endif; ?>
  
@@ -1262,7 +1192,7 @@ include __DIR__ . '/../../includes/header.php';
                                         <?php endif; ?>
                                     </div>
                                     <?php if (!empty($searchedTicket["file_data"])): ?>
-                                        <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket["file_data"], '/'), ENT_QUOTES, 'UTF-8'); ?>" download style="display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; margin-bottom: 18px; border-radius: 6px; background: #2563eb; color: #fff; text-decoration: none; font-size: 12px; font-weight: 700;">
+                                        <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $searchedTicket['id'], 'file_data'), ENT_QUOTES, 'UTF-8'); ?>" download style="display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; margin-bottom: 18px; border-radius: 6px; background: #2563eb; color: #fff; text-decoration: none; font-size: 12px; font-weight: 700;">
                                             Unduh Berkas Data
                                         </a>
                                     <?php endif; ?>
@@ -1287,7 +1217,7 @@ include __DIR__ . '/../../includes/header.php';
                                         Anda telah mengunggah hasil penelitian pada: <strong><?php echo htmlspecialchars(formatTanggalUnggahHasilPenelitian((string) $searchedTicket["file_hasil_penelitian"]), ENT_QUOTES, 'UTF-8'); ?></strong>
                                     </div>
                                     <?php if (!empty($searchedTicket["file_hasil_penelitian"])): ?>
-                                        <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket["file_hasil_penelitian"], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" aria-label="Buka PDF hasil penelitian yang diunggah" style="display: inline-flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 700; text-decoration: none; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);">
+                                        <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $searchedTicket['id'], 'file_hasil_penelitian', true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" aria-label="Buka PDF hasil penelitian yang diunggah" style="display: inline-flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 700; text-decoration: none; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);">
                                             <span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 36px; border-radius: 5px; background: #fee2e2; color: #b91c1c; font-size: 10px; font-weight: 800; letter-spacing: .3px;">PDF</span>
                                             <span style="display: flex; flex-direction: column; gap: 2px; text-align: left;">
                                                 <span>Lihat hasil penelitian yang diunggah</span>
@@ -1322,7 +1252,7 @@ include __DIR__ . '/../../includes/header.php';
                                     <p style="font-size: 12px; color: #15803d; margin: 0; line-height: 1.4;">Terima kasih telah mengisi kuesioner. Seluruh proses permintaan data Anda telah selesai. Silakan unduh berkas data Anda melalui tombol di bawah ini:</p>
                                     
                                     <?php if (isset($searchedTicket['file_data']) && $searchedTicket['file_data'] !== null && $searchedTicket['file_data'] !== ""): ?>
-                                        <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket['file_data'], '/'), ENT_QUOTES, 'UTF-8'); ?>" download class="btn" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; font-size: 13px; font-weight: 700; background: #22c55e; color: #fff; text-decoration: none; border-radius: 6px; border: none; box-shadow: 0 2px 4px rgba(34,197,94,0.3);">
+                                        <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $searchedTicket['id'], 'file_data'), ENT_QUOTES, 'UTF-8'); ?>" download class="btn" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; font-size: 13px; font-weight: 700; background: #22c55e; color: #fff; text-decoration: none; border-radius: 6px; border: none; box-shadow: 0 2px 4px rgba(34,197,94,0.3);">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:15px;height:15px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                                             Unduh Berkas Data Anda
                                         </a>
@@ -1342,7 +1272,7 @@ include __DIR__ . '/../../includes/header.php';
                                     <div style="display: flex;"><span style="width: 150px; color: #64748b;">Tanggal Permintaan</span><span style="margin: 0 8px;">:</span><strong style="color: #1e293b;"><?php echo htmlspecialchars(date("d F Y", strtotime($searchedTicket['tanggal_permintaan_data'])), ENT_QUOTES, 'UTF-8'); ?></strong></div>
                                     <div style="display: flex;"><span style="width: 150px; color: #64748b;">Lampiran Surat</span><span style="margin: 0 8px;">:</span><strong>
                                         <?php if ($searchedTicket['surat_permohonan'] !== ""): ?>
-                                            <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($searchedTicket['surat_permohonan'], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>surat_permohonan.pdf</a>
+                                            <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $searchedTicket['id'], 'surat_permohonan', true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; display:inline-flex;align-items:center;gap:5px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>surat_permohonan.pdf</a>
                                         <?php else: ?>
                                             -
                                         <?php endif; ?>

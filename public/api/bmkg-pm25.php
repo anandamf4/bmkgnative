@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../includes/runtime-errors.php';
+require_once __DIR__ . '/../../includes/request-validation.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 
@@ -10,8 +13,10 @@ $allowedFiles = [
     'pm25_jm4.xml'
 ];
 
-$file = $_GET['file'] ?? 'pm25_jm3.xml';
-$file = basename(trim($file));
+$file = queryStringParam('file', 'pm25_jm3.xml', 32);
+if ($file === null) {
+    responseJson(false, 'Parameter file tidak valid.', null, 400);
+}
 if (!in_array($file, $allowedFiles, true)) {
     responseJson(false, 'Parameter file tidak valid.', null, 400);
 }
@@ -77,8 +82,9 @@ function requestBMKG(string $url, string $apiKey): array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 30,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HTTPHEADER     => [
             'Accept: application/json',
             'X-API-KEY: ' . $apiKey
@@ -128,13 +134,12 @@ if ($request['error'] !== '') {
     if ($staleCache !== false) {
         responseJson(true, 'Gagal koneksi ke server BMKG. Menggunakan data cache terakhir.', [
             'source' => 'CACHE_STALE',
-            'pm25'   => $staleCache,
-            'curl_error' => $request['error']
+            'pm25'   => $staleCache
         ]);
     }
 
     responseJson(false, 'Gagal koneksi ke server BMKG.', [
-        'curl_error' => $request['error']
+        'source' => 'BMKG'
     ], 500);
 }
 

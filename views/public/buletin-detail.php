@@ -2,7 +2,13 @@
 $pageTitle = "Detail Buletin - Website Informasi BMKG";
 require_once __DIR__ . '/../../config/koneksi.php';
 
-$id = (int) ($_GET["id"] ?? 0);
+require_once __DIR__ . '/../../includes/request-validation.php';
+
+$id = queryPositiveIntParam('id', 0);
+if ($id === null) {
+    http_response_code(400);
+    exit('ID tidak valid.');
+}
 $item = null;
 if ($id > 0) {
     $stmt = $koneksi->prepare("SELECT id, judul, penulis, bulan, tahun, tanggal_upload, file_pdf, status FROM buletin WHERE id = ? LIMIT 1");
@@ -35,10 +41,18 @@ include __DIR__ . '/../../includes/header.php';
         </div>
     <?php else: ?>
         <?php
-        $pdfFile = (string) ($item["file_pdf"] ?? "");
-        if ($pdfFile !== "" && strpos($pdfFile, 'http') === false) {
-            $pdfFile = BASE_PATH . "/" . ltrim($pdfFile, '/');
+        $storedPdfPath = str_replace("\\", "/", trim((string) ($item["file_pdf"] ?? "")));
+        $basePath = trim((string) BASE_PATH, "/");
+        if ($basePath !== "" && strpos($storedPdfPath, $basePath . "/") === 0) {
+            $storedPdfPath = substr($storedPdfPath, strlen($basePath) + 1);
         }
+        $storedPdfPath = ltrim($storedPdfPath, "/");
+        $pdfFile = preg_match(
+            '~^assets/uploads/buletin-file/buletin-file-[0-9]{14}-[a-f0-9]{8}\.pdf$~i',
+            $storedPdfPath
+        ) === 1
+            ? BASE_PATH . "/" . $storedPdfPath
+            : "";
         $bulan = trim((string) ($item["bulan"] ?? ""));
         $tahun = trim((string) ($item["tahun"] ?? ""));
         $periodeStr = trim($bulan . " " . $tahun);

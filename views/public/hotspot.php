@@ -364,7 +364,7 @@ include __DIR__ . '/../../includes/header.php';
 
 <script>
 window.HOTSPOT_MAP = {
-    points: <?php echo json_encode($mapPoints, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>,
+    points: <?php echo json_encode($mapPoints, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
     center: [-1.61, 103.61],
     zoom: 8
 };

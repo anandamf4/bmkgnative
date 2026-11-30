@@ -11,13 +11,11 @@
  *   2. Di dalam <form method="post">: echo csrf_field();
  *   3. Di handler POST: if (!verify_csrf_token()) { ... }
  *
- * File ini TIDAK me-include/require file lain dan tidak
+ * Helper ini memakai bootstrap session bersama dan tidak
  * langsung meng-exit/die — semua keputusan ada di pemanggil.
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/session.php';
 
 // ============================================================
 // 1. generate_csrf_token()
@@ -90,8 +88,8 @@ if (!function_exists('verify_csrf_token')) {
         }
 
         // Token dari POST harus ada dan berupa string non-kosong
-        $submitted = (string) ($_POST['csrf_token'] ?? '');
-        if ($submitted === '') {
+        $submitted = $_POST['csrf_token'] ?? null;
+        if (!is_string($submitted) || $submitted === '') {
             return false;
         }
 

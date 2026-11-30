@@ -1,10 +1,19 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+require_once __DIR__ . '/../../includes/session.php';
+require_once __DIR__ . '/../../includes/csrf.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    http_response_code(405);
+    exit('Method Not Allowed');
 }
 
-$_SESSION = [];
-session_destroy();
+if (!verify_csrf_token()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+destroy_current_session();
 
 header("Location: " . BASE_PATH . "/auth/login");
 exit;

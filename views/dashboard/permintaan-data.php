@@ -19,14 +19,9 @@ $pageTitle = "Kelola Permintaan Data - Dashboard BMKG";
 require_once __DIR__ . '/../../config/koneksi.php';
 require_once __DIR__ . '/../../includes/csrf.php';
 require_once __DIR__ . '/../../includes/permintaan-data-ticket-security.php';
+require_once __DIR__ . '/../../includes/permintaan-data-files.php';
 
-$uploadDirFs = __DIR__ . "/../../public/assets/uploads/permintaan-data";
-$uploadDirWeb = "assets/uploads/permintaan-data";
 $maxPdfBytes = 20 * 1024 * 1024;
-
-if (!is_dir($uploadDirFs)) {
-    @mkdir($uploadDirFs, 0775, true);
-}
 
 $message = null;
 $messageType = "info";
@@ -238,11 +233,7 @@ function normalizePermintaanWorkflowStatus(string $status, bool $isZeroRate): st
 
 function resolvePermintaanKtpFilePath(string $fileName): ?string
 {
-    $fileName = basename($fileName);
-    if (!preg_match('/^ktp-\d{14}-[a-f0-9]{8}\.(pdf|jpg|jpeg|png|webp)$/', $fileName)) {
-        return null;
-    }
-    return __DIR__ . "/../../storage/permintaan-data-ktp/" . $fileName;
+    return resolvePermintaanStoredFilePath($fileName, "file_ktp");
 }
 
 ensurePermintaanDataTable($koneksi);
@@ -441,9 +432,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $tmpPath = $_FILES["dokumen_file"]["tmp_name"];
                 $origName = $_FILES["dokumen_file"]["name"];
                 $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                $sizeBytes = $_FILES["dokumen_file"]["size"];
+                $sizeBytes = is_file($tmpPath) ? filesize($tmpPath) : false;
 
-                if ($sizeBytes > 1024 * 1024) {
+                if (!is_uploaded_file($tmpPath) || $sizeBytes === false || $sizeBytes < 1 || $sizeBytes > $maxPdfBytes) {
+                    $errors[] = "Ukuran atau sumber file dokumen tidak valid. Maksimal 20MB.";
+                } elseif (validatePermintaanUploadContent($tmpPath, $origName, permintaanDataUploadTypes("data")) === null) {
+                    $errors[] = "Isi file dokumen tidak sesuai dengan format yang diizinkan.";
+                }
+
+                if (count($errors) > 0) {
+                    $sizeBytes = false;
+                }
+
+                if ($sizeBytes === false) {
+                    $ukuranStr = "";
+                } elseif ($sizeBytes > 1024 * 1024) {
                     $ukuranStr = round($sizeBytes / (1024 * 1024), 1) . " MB";
                 } else {
                     $ukuranStr = round($sizeBytes / 1024, 0) . " KB";
@@ -451,16 +454,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $tipeFile = strtoupper($ext);
                 $uploadDirDocs = __DIR__ . "/../../public/assets/uploads/dokumen-permintaan";
-                if (!is_dir($uploadDirDocs)) {
+                if (count($errors) === 0 && !is_dir($uploadDirDocs)) {
                     @mkdir($uploadDirDocs, 0775, true);
                 }
 
                 $newFileName = "doc-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $ext;
                 $targetFs = $uploadDirDocs . "/" . $newFileName;
 
-                if (@move_uploaded_file($tmpPath, $targetFs)) {
+                if (count($errors) === 0 && @move_uploaded_file($tmpPath, $targetFs)) {
                     $filePath = "assets/uploads/dokumen-permintaan/" . $newFileName;
-                } else {
+                } elseif (count($errors) === 0) {
                     $errors[] = "Gagal menyimpan berkas ke server.";
                 }
             }
@@ -470,13 +473,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["flash_message"] = implode(" ", $errors);
             $_SESSION["flash_type"] = "error";
         } else {
+            $ok = false;
             $stmt = $koneksi->prepare("INSERT INTO permintaan_dokumen (nama_dokumen, deskripsi, file_path, tipe_file, ukuran_file) VALUES (?, ?, ?, ?, ?)");
             if ($stmt) {
                 $stmt->bind_param("sssss", $namaDokumen, $deskripsi, $filePath, $tipeFile, $ukuranStr);
                 $ok = $stmt->execute();
                 $stmt->close();
-                $_SESSION["flash_message"] = $ok ? "Dokumen berhasil ditambahkan." : "Gagal menyimpan data dokumen.";
-                $_SESSION["flash_type"] = $ok ? "success" : "error";
+            }
+            if (!$ok) {
+                $fileRemoved = deletePermintaanReferenceDocument($filePath);
+                $_SESSION["flash_message"] = $fileRemoved
+                    ? "Gagal menyimpan data dokumen."
+                    : "Data dokumen gagal disimpan dan berkas unggahan tertinggal di penyimpanan.";
+                $_SESSION["flash_type"] = "error";
+            } else {
+                $_SESSION["flash_message"] = "Dokumen berhasil ditambahkan.";
+                $_SESSION["flash_type"] = "success";
             }
         }
         header("Location: " . BASE_PATH . "/dashboard/permintaan-data");
@@ -495,16 +507,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $stmtGet->close();
 
             if ($row) {
-                $path = __DIR__ . "/../../public/" . ltrim($row["file_path"], "/");
-                if (is_file($path)) @unlink($path);
-
                 $stmtDel = $koneksi->prepare("DELETE FROM permintaan_dokumen WHERE id = ?");
                 if ($stmtDel) {
                     $stmtDel->bind_param("i", $docId);
-                    $ok = $stmtDel->execute();
+                    $ok = $stmtDel->execute() && $stmtDel->affected_rows === 1;
                     $stmtDel->close();
-                    $_SESSION["flash_message"] = $ok ? "Dokumen berhasil dihapus." : "Gagal menghapus dokumen.";
-                    $_SESSION["flash_type"] = $ok ? "success" : "error";
+                    if ($ok) {
+                        $fileRemoved = deletePermintaanReferenceDocument((string) ($row["file_path"] ?? ""));
+                        $_SESSION["flash_message"] = $fileRemoved
+                            ? "Dokumen berhasil dihapus."
+                            : "Data dokumen telah dihapus, tetapi berkasnya gagal dihapus dari penyimpanan.";
+                        $_SESSION["flash_type"] = $fileRemoved ? "success" : "error";
+                    } else {
+                        $_SESSION["flash_message"] = "Gagal menghapus dokumen.";
+                        $_SESSION["flash_type"] = "error";
+                    }
                 }
             }
         }
@@ -521,7 +538,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             exit;
         }
 
-        $stmtGet = $koneksi->prepare("SELECT surat_permohonan, file_ktp FROM permintaan_data WHERE id = ? LIMIT 1");
+        $stmtGet = $koneksi->prepare("SELECT * FROM permintaan_data WHERE id = ? LIMIT 1");
         if ($stmtGet) {
             $stmtGet->bind_param("i", $id);
             $stmtGet->execute();
@@ -530,19 +547,25 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if ($result instanceof mysqli_result) $result->free();
             $stmtGet->close();
 
+            if (!is_array($row)) {
+                $_SESSION["flash_message"] = "Data permintaan tidak ditemukan atau berkasnya tidak dapat dibaca.";
+                $_SESSION["flash_type"] = "error";
+                header("Location: " . BASE_PATH . "/dashboard/permintaan-data");
+                exit;
+            }
+
             $stmtDel = $koneksi->prepare("DELETE FROM permintaan_data WHERE id = ?");
             if ($stmtDel) {
                 $stmtDel->bind_param("i", $id);
-                $ok = $stmtDel->execute();
+                $ok = $stmtDel->execute() && $stmtDel->affected_rows === 1;
                 $stmtDel->close();
                 if ($ok) {
                     logActivity($koneksi, "Menghapus data permintaan", "Permintaan Data", "Menghapus data permintaan ID " . $id);
-                    $filePath = __DIR__ . "/../../public/" . ltrim((string) ($row["surat_permohonan"] ?? ""), "/");
-                    if (is_file($filePath)) @unlink($filePath);
-                    $ktpPath = resolvePermintaanKtpFilePath((string) ($row["file_ktp"] ?? ""));
-                    if ($ktpPath !== null && is_file($ktpPath)) unlink($ktpPath);
-                    $_SESSION["flash_message"] = "Data berhasil dihapus.";
-                    $_SESSION["flash_type"] = "success";
+                    $filesRemoved = is_array($row) && deletePermintaanRequestFiles($row);
+                    $_SESSION["flash_message"] = $filesRemoved
+                        ? "Data dan berkas permintaan berhasil dihapus."
+                        : "Data permintaan telah dihapus, tetapi sebagian berkas gagal dihapus dari penyimpanan.";
+                    $_SESSION["flash_type"] = $filesRemoved ? "success" : "error";
                 } else {
                     $_SESSION["flash_message"] = "Gagal menghapus data.";
                     $_SESSION["flash_type"] = "error";
@@ -568,34 +591,50 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if (count($cleanIds) > 0) {
                 $placeholders = implode(",", array_fill(0, count($cleanIds), "?"));
                 $types = str_repeat("i", count($cleanIds));
-                $stmtSel = $koneksi->prepare("SELECT surat_permohonan, file_ktp FROM permintaan_data WHERE id IN ($placeholders)");
+                $selectedRequests = [];
+                $selectionSucceeded = false;
+                $stmtSel = $koneksi->prepare("SELECT * FROM permintaan_data WHERE id IN ($placeholders)");
                 if ($stmtSel) {
                     $stmtSel->bind_param($types, ...$cleanIds);
-                    $stmtSel->execute();
-                    $resFile = $stmtSel->get_result();
-                    if ($resFile instanceof mysqli_result) {
-                        while ($rowFile = $resFile->fetch_assoc()) {
-                            $fp = (string) ($rowFile["surat_permohonan"] ?? "");
-                            if ($fp !== "") {
-                                $fs = __DIR__ . "/../../public/" . ltrim($fp, "/");
-                                if (is_file($fs)) @unlink($fs);
+                    $selectionSucceeded = $stmtSel->execute();
+                    if ($selectionSucceeded) {
+                        $resFile = $stmtSel->get_result();
+                        if ($resFile instanceof mysqli_result) {
+                            while ($rowFile = $resFile->fetch_assoc()) {
+                                $selectedRequests[] = $rowFile;
                             }
-                            $ktpPath = resolvePermintaanKtpFilePath((string) ($rowFile["file_ktp"] ?? ""));
-                            if ($ktpPath !== null && is_file($ktpPath)) unlink($ktpPath);
+                            $resFile->free();
+                        } else {
+                            $selectionSucceeded = false;
                         }
-                        $resFile->free();
                     }
                     $stmtSel->close();
                 }
-                $stmtDel = $koneksi->prepare("DELETE FROM permintaan_data WHERE id IN ($placeholders)");
                 $ok = false;
+                if ($selectionSucceeded) {
+                    $stmtDel = $koneksi->prepare("DELETE FROM permintaan_data WHERE id IN ($placeholders)");
+                } else {
+                    $stmtDel = false;
+                }
                 if ($stmtDel) {
                     $stmtDel->bind_param($types, ...$cleanIds);
-                    $ok = $stmtDel->execute();
+                    $ok = $stmtDel->execute()
+                        && count($selectedRequests) > 0
+                        && $stmtDel->affected_rows === count($selectedRequests);
                     $stmtDel->close();
                 }
-                $_SESSION["flash_message"] = $ok ? count($cleanIds) . " data permintaan berhasil dihapus." : "Gagal menghapus data.";
-                $_SESSION["flash_type"] = $ok ? "success" : "error";
+                $filesRemoved = $ok;
+                if ($ok) {
+                    foreach ($selectedRequests as $selectedRequest) {
+                        $filesRemoved = deletePermintaanRequestFiles($selectedRequest) && $filesRemoved;
+                    }
+                }
+                $_SESSION["flash_message"] = !$ok
+                    ? "Gagal menghapus data permintaan."
+                    : ($filesRemoved
+                        ? count($selectedRequests) . " data dan berkas permintaan berhasil dihapus."
+                        : "Data permintaan telah dihapus, tetapi sebagian berkas gagal dihapus dari penyimpanan.");
+                $_SESSION["flash_type"] = $ok && $filesRemoved ? "success" : "error";
             }
         }
         header("Location: " . BASE_PATH . "/dashboard/permintaan-data");
@@ -611,9 +650,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         $evidenceFields = [
-            "bukti_pembayaran" => ["label" => "Bukti Pembayaran PNBP", "directory" => "bukti-pembayaran"],
-            "bukti_kuesioner" => ["label" => "Bukti Kuesioner", "directory" => "bukti-kuesioner"],
-            "file_hasil_penelitian" => ["label" => "Hasil Penelitian", "directory" => "hasil-penelitian"],
+            "bukti_pembayaran" => ["label" => "Bukti Pembayaran PNBP"],
+            "bukti_kuesioner" => ["label" => "Bukti Kuesioner"],
+            "file_hasil_penelitian" => ["label" => "Hasil Penelitian"],
         ];
         $evidenceField = (string) ($_POST["evidence_field"] ?? "");
         $evidence = $evidenceFields[$evidenceField] ?? null;
@@ -687,22 +726,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             exit;
         }
 
-        $expectedPrefix = "assets/uploads/" . $evidence["directory"] . "/";
-        $expectedDirectory = realpath(__DIR__ . "/../../public/assets/uploads/" . $evidence["directory"]);
-        $fileName = basename($storedEvidencePath);
-        $storedPathMatchesDirectory = str_starts_with($storedEvidencePath, $expectedPrefix)
-            && $fileName !== ""
-            && $fileName === substr($storedEvidencePath, strlen($expectedPrefix));
-        $fileWasRemoved = false;
-        if ($storedPathMatchesDirectory && $expectedDirectory !== false) {
-            $candidatePath = $expectedDirectory . DIRECTORY_SEPARATOR . $fileName;
-            $filePath = realpath($candidatePath);
-            if ($filePath === false) {
-                $fileWasRemoved = !file_exists($candidatePath) && !is_link($candidatePath);
-            } elseif (str_starts_with($filePath, $expectedDirectory . DIRECTORY_SEPARATOR) && is_file($filePath)) {
-                $fileWasRemoved = unlink($filePath);
-            }
-        }
+        $fileWasRemoved = deletePermintaanStoredFile($storedEvidencePath, $evidenceField);
 
         logActivity($koneksi, "Menghapus bukti unggahan permintaan", "Permintaan Data", "Menghapus " . $evidence["label"] . " untuk permintaan ID " . $id);
         $_SESSION["flash_message"] = $fileWasRemoved
@@ -778,7 +802,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $currentStatus = "Diterima";
     $caraPengambilanSaatIni = "";
     $isZeroRateSaatIni = false;
-    $stmtCur = $koneksi->prepare("SELECT status_permintaan, cara_pengambilan, tarif_nol_rupiah FROM permintaan_data WHERE id = ? LIMIT 1");
+    $stmtCur = $koneksi->prepare("SELECT status_permintaan, cara_pengambilan, tarif_nol_rupiah, file_data, file_instruksi FROM permintaan_data WHERE id = ? LIMIT 1");
     if ($stmtCur) {
         $stmtCur->bind_param("i", $id);
         $stmtCur->execute();
@@ -821,33 +845,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $errors[] = "Tanggal tenggat wajib diisi dengan tanggal hari ini atau tanggal mendatang berdasarkan Surat Pernyataan.";
             }
 
-            $fileDataPath = "";
-            $hasFile = isset($_FILES["file_data"]) && is_array($_FILES["file_data"]) && ($_FILES["file_data"]["error"] !== UPLOAD_ERR_NO_FILE);
-            if (!$hasFile) {
-                $errors[] = "Berkas data yang akan diserahkan wajib diunggah.";
-            } elseif ($_FILES["file_data"]["error"] !== UPLOAD_ERR_OK) {
-                $errors[] = "Gagal mengunggah berkas data. Kode error: " . $_FILES["file_data"]["error"];
-            } else {
-                $tmpPath = $_FILES["file_data"]["tmp_name"];
-                $origName = $_FILES["file_data"]["name"];
-                $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                $allowed = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "zip", "rar", "csv", "txt"];
-                if (!in_array($ext, $allowed, true)) {
-                    $errors[] = "Format berkas data tidak diperbolehkan.";
-                } else {
-                    $newFileName = "data-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $ext;
-                    $uploadDir = __DIR__ . "/../../public/assets/uploads/file-data";
-                    if (!is_dir($uploadDir)) {
-                        @mkdir($uploadDir, 0775, true);
-                    }
-                    $targetFs = $uploadDir . "/" . $newFileName;
-                    if (@move_uploaded_file($tmpPath, $targetFs)) {
-                        $fileDataPath = "assets/uploads/file-data/" . $newFileName;
-                    } else {
-                        $errors[] = "Gagal menyimpan berkas data di server.";
-                    }
-                }
-            }
+            $fileDataPath = storePermintaanPrivateUpload(
+                is_array($_FILES["file_data"] ?? null) ? $_FILES["file_data"] : [],
+                "data",
+                $maxPdfBytes,
+                "data",
+                $errors,
+                "Berkas data yang akan diserahkan wajib diunggah."
+            );
 
             if (count($errors) === 0) {
                 $stmt = $koneksi->prepare("UPDATE permintaan_data SET status_permintaan = 'Pengisian Kuesioner', file_data = ?, tenggat_hasil_penelitian = ? WHERE id = ?");
@@ -857,42 +862,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $stmt->close();
                 }
             }
-            if (!$ok && $fileDataPath !== "") {
-                $savedDataFile = __DIR__ . "/../../public/" . ltrim($fileDataPath, "/");
-                if (is_file($savedDataFile)) {
-                    unlink($savedDataFile);
-                }
+            if ($ok) {
+                deletePermintaanStoredFile((string) ($rowCur["file_data"] ?? ""), "file_data");
+            } else {
+                deletePermintaanStoredFile($fileDataPath, "file_data");
             }
         } else {
-            $fileInstruksiPath = "";
-            $hasFile = isset($_FILES["file_instruksi"]) && is_array($_FILES["file_instruksi"]) && ($_FILES["file_instruksi"]["error"] !== UPLOAD_ERR_NO_FILE);
-            if (!$hasFile) {
-                $errors[] = "File gambar instruksi wajib diunggah.";
-            } else {
-                if ($_FILES["file_instruksi"]["error"] !== UPLOAD_ERR_OK) {
-                    $errors[] = "Gagal mengunggah file. Kode error: " . $_FILES["file_instruksi"]["error"];
-                } else {
-                    $tmpPath = $_FILES["file_instruksi"]["tmp_name"];
-                    $origName = $_FILES["file_instruksi"]["name"];
-                    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                    $allowed = ["jpg", "jpeg", "png"];
-                    if (!in_array($ext, $allowed, true)) {
-                        $errors[] = "File harus berupa Gambar (JPG/PNG).";
-                    } else {
-                        $newFileName = "instruksi-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $ext;
-                        $uploadDir = __DIR__ . "/../../public/assets/uploads/instruksi";
-                        if (!is_dir($uploadDir)) {
-                            @mkdir($uploadDir, 0775, true);
-                        }
-                        $targetFs = $uploadDir . "/" . $newFileName;
-                        if (@move_uploaded_file($tmpPath, $targetFs)) {
-                            $fileInstruksiPath = "assets/uploads/instruksi/" . $newFileName;
-                        } else {
-                            $errors[] = "Gagal menyimpan berkas di server.";
-                        }
-                    }
-                }
-            }
+            $fileInstruksiPath = storePermintaanPrivateUpload(
+                is_array($_FILES["file_instruksi"] ?? null) ? $_FILES["file_instruksi"] : [],
+                "instruksi",
+                5 * 1024 * 1024,
+                "instruction",
+                $errors,
+                "File gambar instruksi wajib diunggah."
+            );
 
             if (count($errors) === 0) {
                 $stmt = $koneksi->prepare("UPDATE permintaan_data SET status_permintaan = 'Konfirmasi Pembayaran PNBP', file_instruksi = ? WHERE id = ?");
@@ -901,6 +884,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $ok = $stmt->execute();
                     $stmt->close();
                 }
+            }
+            if ($ok) {
+                deletePermintaanStoredFile((string) ($rowCur["file_instruksi"] ?? ""), "file_instruksi");
+            } else {
+                deletePermintaanStoredFile($fileInstruksiPath, "file_instruksi");
             }
         }
     } elseif ($currentStatus === "Konfirmasi Pembayaran PNBP") {
@@ -912,35 +900,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $stmt->close();
             }
         } else {
-            $fileDataPath = "";
-            $hasFile = isset($_FILES["file_data"]) && is_array($_FILES["file_data"]) && ($_FILES["file_data"]["error"] !== UPLOAD_ERR_NO_FILE);
-            if (!$hasFile) {
-                $errors[] = "File data yang diminta wajib diunggah.";
-            } else {
-                if ($_FILES["file_data"]["error"] !== UPLOAD_ERR_OK) {
-                    $errors[] = "Gagal mengunggah file. Kode error: " . $_FILES["file_data"]["error"];
-                } else {
-                    $tmpPath = $_FILES["file_data"]["tmp_name"];
-                    $origName = $_FILES["file_data"]["name"];
-                    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                    $allowed = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "zip", "rar", "csv", "txt"];
-                    if (!in_array($ext, $allowed, true)) {
-                        $errors[] = "Format file tidak diperbolehkan.";
-                    } else {
-                        $newFileName = "data-" . date("YmdHis") . "-" . bin2hex(random_bytes(4)) . "." . $ext;
-                        $uploadDir = __DIR__ . "/../../public/assets/uploads/file-data";
-                        if (!is_dir($uploadDir)) {
-                            @mkdir($uploadDir, 0775, true);
-                        }
-                        $targetFs = $uploadDir . "/" . $newFileName;
-                        if (@move_uploaded_file($tmpPath, $targetFs)) {
-                            $fileDataPath = "assets/uploads/file-data/" . $newFileName;
-                        } else {
-                            $errors[] = "Gagal menyimpan berkas di server.";
-                        }
-                    }
-                }
-            }
+            $fileDataPath = storePermintaanPrivateUpload(
+                is_array($_FILES["file_data"] ?? null) ? $_FILES["file_data"] : [],
+                "data",
+                $maxPdfBytes,
+                "data",
+                $errors,
+                "File data yang diminta wajib diunggah."
+            );
 
             if (count($errors) === 0) {
                 $stmt = $koneksi->prepare("UPDATE permintaan_data SET status_permintaan = 'Pengisian Kuesioner', file_data = ? WHERE id = ?");
@@ -949,6 +916,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $ok = $stmt->execute();
                     $stmt->close();
                 }
+            }
+            if ($ok) {
+                deletePermintaanStoredFile((string) ($rowCur["file_data"] ?? ""), "file_data");
+            } else {
+                deletePermintaanStoredFile($fileDataPath, "file_data");
             }
         }
     } else {
@@ -1077,10 +1049,9 @@ function renderPermintaanDataRows(array $items, int $offset): string
             $isZeroRate = (int) ($it["tarif_nol_rupiah"] ?? 0) === 1;
             $statusPermintaan = normalizePermintaanWorkflowStatus((string) ($it["status_permintaan"] ?? "Diterima"), $isZeroRate);
             $badgeColor = statusPermintaanBadgeColor($statusPermintaan);
-            $pdfFile = (string) ($it["surat_permohonan"] ?? "");
-            if ($pdfFile !== "" && strpos($pdfFile, 'http') === false) {
-                $pdfFile = BASE_PATH . "/" . ltrim($pdfFile, '/');
-            }
+            $pdfFile = trim((string) ($it["surat_permohonan"] ?? "")) !== ""
+                ? permintaanDataFileUrl($id, "surat_permohonan", true)
+                : "";
             $isAdmin = ($_SESSION['role'] ?? '') === 'admin';
             ?>
             <tr>
@@ -1227,20 +1198,20 @@ function renderPermintaanDataDetailsBox(array $it, string $pdfFile, bool $showAd
         <div>
             <strong>Proposal:</strong><br>
             <?php if ($proposalFile !== ""): ?>
-                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($proposalFile, '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Proposal</a>
+                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl($requestId, "proposal", true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Proposal</a>
             <?php else: ?>
                 <span style="color: #888;">Tidak ada</span>
             <?php endif; ?>
         </div>
         <?php if ($zeroRateRequest): ?>
             <?php foreach ([
-                "Surat Permohonan Tarif Nol Rupiah" => trim((string) ($it["surat_tarif_nol_rupiah"] ?? "")),
-                "Surat Pernyataan" => trim((string) ($it["surat_pernyataan_nol_rupiah"] ?? ""))
+                "Surat Permohonan Tarif Nol Rupiah" => ["path" => trim((string) ($it["surat_tarif_nol_rupiah"] ?? "")), "field" => "surat_tarif_nol_rupiah"],
+                "Surat Pernyataan" => ["path" => trim((string) ($it["surat_pernyataan_nol_rupiah"] ?? "")), "field" => "surat_pernyataan_nol_rupiah"]
             ] as $label => $file): ?>
                 <div>
                     <strong><?php echo htmlspecialchars($label, ENT_QUOTES, "UTF-8"); ?>:</strong><br>
-                    <?php if ($file !== ""): ?>
-                        <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($file, '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Dokumen</a>
+                    <?php if ($file["path"] !== ""): ?>
+                        <a href="<?php echo htmlspecialchars(permintaanDataFileUrl($requestId, $file["field"], true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Dokumen</a>
                     <?php else: ?>
                         <span style="color: #888;">Belum tersedia</span>
                     <?php endif; ?>
@@ -1250,7 +1221,7 @@ function renderPermintaanDataDetailsBox(array $it, string $pdfFile, bool $showAd
             <div>
                 <strong>Hasil Penelitian:</strong><br>
                 <?php if (!empty($it["file_hasil_penelitian"])): ?>
-                    <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim((string) $it["file_hasil_penelitian"], '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Hasil Penelitian</a>
+                    <a href="<?php echo htmlspecialchars(permintaanDataFileUrl($requestId, "file_hasil_penelitian", true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Hasil Penelitian</a>
                     <?php if ($canDeleteEvidence): ?>
                         <?php echo renderAdminDeleteEvidenceButton($requestId, "file_hasil_penelitian", "hasil penelitian"); ?>
                     <?php endif; ?>
@@ -1262,7 +1233,7 @@ function renderPermintaanDataDetailsBox(array $it, string $pdfFile, bool $showAd
         <?php if (!empty($it["file_data"])): ?>
             <div>
                 <strong>Berkas Data Permintaan:</strong><br>
-                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim((string) $it["file_data"], '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Berkas Data</a>
+                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl($requestId, "file_data", true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Berkas Data</a>
             </div>
         <?php endif; ?>
         <div>
@@ -1270,7 +1241,7 @@ function renderPermintaanDataDetailsBox(array $it, string $pdfFile, bool $showAd
             <?php if ($zeroRateRequest): ?>
                 <span style="color: #64748b;">Tidak berlaku untuk tarif nol rupiah</span>
             <?php elseif ($paymentFile !== ""): ?>
-                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($paymentFile, '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Bukti Pembayaran</a>
+                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl($requestId, "bukti_pembayaran", true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Bukti Pembayaran</a>
                 <?php if ($canDeleteEvidence): ?>
                     <?php echo renderAdminDeleteEvidenceButton($requestId, "bukti_pembayaran", "bukti pembayaran PNBP"); ?>
                 <?php endif; ?>
@@ -1281,7 +1252,7 @@ function renderPermintaanDataDetailsBox(array $it, string $pdfFile, bool $showAd
         <div>
             <strong>Bukti Isi Kuesioner:</strong><br>
             <?php if ($questionnaireFile !== ""): ?>
-                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($questionnaireFile, '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Bukti Kuesioner</a>
+                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl($requestId, "bukti_kuesioner", true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" style="color: #0056b3; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 4px;">📄 Buka Bukti Kuesioner</a>
                 <?php if ($canDeleteEvidence): ?>
                     <?php echo renderAdminDeleteEvidenceButton($requestId, "bukti_kuesioner", "bukti kuesioner"); ?>
                 <?php endif; ?>
@@ -1299,10 +1270,9 @@ function renderPermintaanDataModals(array $it): string
     $id = (int) ($it["id"] ?? 0);
     $ktpFileName = trim((string) ($it["file_ktp"] ?? ""));
     $ktpDownloadUrl = BASE_PATH . "/dashboard/permintaan-data?download_ktp=" . $id;
-    $pdfFile = (string) ($it["surat_permohonan"] ?? "");
-    if ($pdfFile !== "" && strpos($pdfFile, 'http') === false) {
-        $pdfFile = BASE_PATH . "/" . ltrim($pdfFile, '/');
-    }
+    $pdfFile = trim((string) ($it["surat_permohonan"] ?? "")) !== ""
+        ? permintaanDataFileUrl($id, "surat_permohonan", true)
+        : "";
     $isDirectPickup = (string) ($it["cara_pengambilan"] ?? "") === "Mengambil Langsung";
     $isZeroRate = (int) ($it["tarif_nol_rupiah"] ?? 0) === 1;
     $statusPermintaan = normalizePermintaanWorkflowStatus((string) ($it["status_permintaan"] ?? "Diterima"), $isZeroRate);
@@ -1423,7 +1393,7 @@ function renderPermintaanDataModals(array $it): string
                             <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #166534;">Bukti Pembayaran Pemohon</h4>
                             <?php if (isset($it["bukti_pembayaran"]) && $it["bukti_pembayaran"] !== ""): ?>
                                 <div style="font-size: 12px; color: #15803d; line-height: 1.4;">Pemohon telah mengunggah bukti pembayaran PNBP. Silakan periksa berkas bukti di bawah ini.</div>
-                                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($it["bukti_pembayaran"], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" class="btn" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 12px; font-weight: 700; border: 1px solid #166534; color: #166534; background: #fff; text-decoration: none; border-radius: 4px;">👁️ Buka Bukti Pembayaran</a>
+                                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $it["id"], "bukti_pembayaran", true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" class="btn" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 12px; font-weight: 700; border: 1px solid #166534; color: #166534; background: #fff; text-decoration: none; border-radius: 4px;">👁️ Buka Bukti Pembayaran</a>
                             <?php else: ?>
                                 <div style="font-size: 12px; color: #ef4444; font-weight: 600;">[Peringatan] Pemohon belum mengunggah bukti pembayaran PNBP di halaman publik.</div>
                             <?php endif; ?>
@@ -1451,13 +1421,13 @@ function renderPermintaanDataModals(array $it): string
 
                             <div style="font-size: 12px; border-top: 1px solid #bfdbfe; padding-top: 10px; display: flex; flex-direction: column; gap: 6px;">
                                 <?php if (!empty($it["file_data"])): ?>
-                                    <div><strong>Berkas Data Permintaan (yang Anda unggah):</strong> <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($it["file_data"], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; font-weight: bold;">👁️ Buka File</a></div>
+                                    <div><strong>Berkas Data Permintaan (yang Anda unggah):</strong> <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $it["id"], "file_data", true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #0284c7; text-decoration: none; font-weight: bold;">👁️ Buka File</a></div>
                                 <?php elseif ($isDirectPickup): ?>
                                     <div>Data akan diambil langsung oleh pemohon di kantor setelah proses selesai.</div>
                                 <?php endif; ?>
                                 <div><strong>Bukti Kuesioner Pemohon:</strong>
                                     <?php if (isset($it["bukti_kuesioner"]) && $it["bukti_kuesioner"] !== ""): ?>
-                                        <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($it["bukti_kuesioner"], '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #22c55e; font-weight: bold; text-decoration: none;">📄 Ada (Buka Bukti)</a>
+                                        <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $it["id"], "bukti_kuesioner", true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #22c55e; font-weight: bold; text-decoration: none;">📄 Ada (Buka Bukti)</a>
                                     <?php else: ?>
                                         <span style="color: #ef4444; font-weight: bold;">Belum diunggah</span>
                                     <?php endif; ?>
@@ -1470,11 +1440,11 @@ function renderPermintaanDataModals(array $it): string
                             <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #1e40af;">Terima Data &amp; Unggah Hasil</h4>
                             <p style="font-size: 12px; color: #1e3a8a; margin: 0; line-height: 1.5;">Pemohon dapat mengunduh berkas data dan wajib mengunggah softfile hasil penelitian melalui halaman cek status sebelum tenggat.</p>
                             <?php if (!empty($it["file_data"])): ?>
-                                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim((string) $it["file_data"], '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #1d4ed8; font-size: 12px; font-weight: 700;">Buka berkas data yang diserahkan</a>
+                                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $it["id"], "file_data", true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #1d4ed8; font-size: 12px; font-weight: 700;">Buka berkas data yang diserahkan</a>
                             <?php endif; ?>
                             <div style="font-size: 12px;"><strong>Tenggat unggah:</strong> <?php echo htmlspecialchars(formatTanggalIndoPD((string) ($it["tenggat_hasil_penelitian"] ?? "")) ?: "Belum ditentukan", ENT_QUOTES, "UTF-8"); ?></div>
                             <?php if (!empty($it["file_hasil_penelitian"])): ?>
-                                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim((string) $it["file_hasil_penelitian"], '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #166534; font-size: 12px; font-weight: 700;">Buka hasil penelitian yang diunggah</a>
+                                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $it["id"], "file_hasil_penelitian", true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #166534; font-size: 12px; font-weight: 700;">Buka hasil penelitian yang diunggah</a>
                             <?php endif; ?>
                         </div>
                     <?php elseif ($statusPermintaan === "Selesai" && $isZeroRate): ?>
@@ -1482,7 +1452,7 @@ function renderPermintaanDataModals(array $it): string
                             <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #166534;">Tahapan Tarif Nol Rupiah Selesai</h4>
                             <p style="font-size: 12px; color: #15803d; margin: 0; line-height: 1.5;">Pemohon telah mengunggah hasil penelitian. Tenggat yang ditetapkan: <strong><?php echo htmlspecialchars(formatTanggalIndoPD((string) ($it["tenggat_hasil_penelitian"] ?? "")) ?: "Belum ditentukan", ENT_QUOTES, "UTF-8"); ?></strong>.</p>
                             <?php if (!empty($it["file_hasil_penelitian"])): ?>
-                                <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim((string) $it["file_hasil_penelitian"], '/'), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #166534; font-size: 12px; font-weight: 700;">Buka hasil penelitian yang diunggah</a>
+                                <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $it["id"], "file_hasil_penelitian", true), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer" style="color: #166534; font-size: 12px; font-weight: 700;">Buka hasil penelitian yang diunggah</a>
                             <?php endif; ?>
                         </div>
                     <?php else: ?>
@@ -1494,8 +1464,8 @@ function renderPermintaanDataModals(array $it): string
                             <?php else: ?>
                                 <p style="font-size: 12px; color: #15803d; margin: 0; line-height: 1.4;">Permintaan data ini telah selesai diproses sepenuhnya. Berkas data telah diserahkan kepada pemohon.</p>
                                 <div style="font-size: 12px; border-top: 1px solid #bbf7d0; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;">
-                                    <div><strong>File Data Permintaan:</strong> <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($it["file_data"] ?? "", '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #166534; text-decoration: none; font-weight: bold;">👁️ Buka File</a></div>
-                                    <div><strong>Bukti Kuesioner Pemohon:</strong> <a href="<?php echo htmlspecialchars(BASE_PATH . "/" . ltrim($it["bukti_kuesioner"] ?? "", '/'), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #166534; text-decoration: none; font-weight: bold;">📄 Buka Bukti</a></div>
+                                    <div><strong>File Data Permintaan:</strong> <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $it["id"], "file_data", true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #166534; text-decoration: none; font-weight: bold;">👁️ Buka File</a></div>
+                                    <div><strong>Bukti Kuesioner Pemohon:</strong> <a href="<?php echo htmlspecialchars(permintaanDataFileUrl((int) $it["id"], "bukti_kuesioner", true), ENT_QUOTES, 'UTF-8'); ?>" target="_blank" style="color: #166534; text-decoration: none; font-weight: bold;">📄 Buka Bukti</a></div>
                                 </div>
                             <?php endif; ?>
                         </div>

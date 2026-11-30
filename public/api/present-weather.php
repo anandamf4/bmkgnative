@@ -1,13 +1,16 @@
 <?php
 
+require_once __DIR__ . '/../../includes/runtime-errors.php';
+require_once __DIR__ . '/../../includes/request-validation.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 
 date_default_timezone_set('Asia/Jakarta');
 
-$adm4 = trim($_GET['adm4'] ?? '');
+$adm4 = queryStringParam('adm4', '', 24);
 
-if ($adm4 === '') {
+if ($adm4 === null || !isJambiAdministrativeCode($adm4, 4)) {
     http_response_code(400);
     echo json_encode([
         'status' => false,
@@ -163,8 +166,9 @@ curl_setopt_array($curl, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT        => 30,
     CURLOPT_CONNECTTIMEOUT => 10,
-    CURLOPT_FOLLOWLOCATION => true,
-    CURLOPT_SSL_VERIFYPEER => false,
+    CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_SSL_VERIFYPEER => true,
+    CURLOPT_SSL_VERIFYHOST => 2,
     CURLOPT_HTTPHEADER     => [
         'Accept: application/json',
         'X-API-KEY: ' . $BMKG_API_KEY
@@ -180,12 +184,11 @@ if ($error !== '') {
     if (is_array($staleEntry) && isset($staleEntry['data'])) {
         responseJson(true, 'Gagal koneksi ke server BMKG. Menggunakan data cache terakhir.', [
             'source'          => 'CACHE_STALE',
-            'present_weather' => $staleEntry['data'],
-            'curl_error'      => $error
+            'present_weather' => $staleEntry['data']
         ]);
     }
 
-    responseJson(false, 'Gagal koneksi ke server BMKG: ' . $error, null, 502);
+    responseJson(false, 'Gagal koneksi ke server BMKG.', null, 502);
 }
 
 if ($httpCode !== 200 || !$response) {
@@ -193,14 +196,12 @@ if ($httpCode !== 200 || !$response) {
         responseJson(true, 'Server BMKG merespons error. Menggunakan data cache terakhir.', [
             'source'          => 'CACHE_STALE',
             'present_weather' => $staleEntry['data'],
-            'http_code'       => $httpCode,
-            'url_dipanggil'   => $BMKG_PW_URL
+            'http_code'       => $httpCode
         ]);
     }
 
     responseJson(false, 'Server BMKG merespons error.', [
-        'http_code'     => $httpCode,
-        'url_dipanggil' => $BMKG_PW_URL
+        'http_code' => $httpCode
     ], 502);
 }
 

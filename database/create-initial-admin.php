@@ -77,7 +77,14 @@ try {
     fwrite(STDOUT, "Initial administrator created.\n");
 } catch (Throwable $e) {
     $koneksi->rollback();
-    error_log("Initial administrator setup failed: " . $e->getMessage());
+    error_log(
+        "Initial administrator setup failed: "
+        . get_class($e)
+        . " in "
+        . basename($e->getFile())
+        . ":"
+        . $e->getLine()
+    );
     fwrite(STDERR, "Initial administrator was not created. Check the local PHP error log.\n");
     exit(1);
 } finally {

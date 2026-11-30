@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../../includes/runtime-errors.php';
+require_once __DIR__ . '/../../includes/request-validation.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 
@@ -158,9 +161,11 @@ function requestBMKG(
 
         CURLOPT_CONNECTTIMEOUT => 10,
 
-        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_FOLLOWLOCATION => false,
 
-        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+
+        CURLOPT_SSL_VERIFYHOST => 2,
 
         // Set common browser headers to avoid remote blocking (Cloudflare, WAF)
         CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36',
@@ -201,13 +206,13 @@ function requestBMKG(
 |--------------------------------------------------------------------------
 */
 
-$level = $_GET['level'] ?? 'kabupaten';
-
-$adm2 = $_GET['adm2'] ?? null;
-
-$adm3 = $_GET['adm3'] ?? null;
-
-$adm4 = $_GET['adm4'] ?? null;
+$level = queryStringParam('level', 'kabupaten', 16);
+$adm2 = queryStringParam('adm2', '', 16);
+$adm3 = queryStringParam('adm3', '', 20);
+$adm4 = queryStringParam('adm4', '', 24);
+if ($level === null || $adm2 === null || $adm3 === null || $adm4 === null) {
+    responseJson(false, 'Parameter wilayah tidak valid.', null, 400);
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -221,7 +226,7 @@ $allowedLevels = [
     'desa'
 ];
 
-if (!in_array($level, $allowedLevels)) {
+if (!in_array($level, $allowedLevels, true)) {
 
     responseJson(
         false,
@@ -260,7 +265,7 @@ switch ($level) {
 
     case 'kecamatan':
 
-        if (!$adm2) {
+        if (!isJambiAdministrativeCode($adm2, 2)) {
 
             responseJson(
                 false,
@@ -280,7 +285,9 @@ switch ($level) {
 
     case 'desa':
 
-        if (!$adm2 || !$adm3) {
+        if (!isJambiAdministrativeCode($adm2, 2)
+            || !isJambiAdministrativeCode($adm3, 3)
+            || strpos($adm3, $adm2 . '.') !== 0) {
 
             responseJson(
                 false,
@@ -295,7 +302,11 @@ switch ($level) {
 
         $query['adm3'] = $adm3;
 
-        if ($adm4) {
+        if ($adm4 !== '') {
+            if (!isJambiAdministrativeCode($adm4, 4)
+                || strpos($adm4, $adm3 . '.') !== 0) {
+                responseJson(false, 'Parameter adm4 tidak valid.', null, 400);
+            }
 
             $query['adm4'] = $adm4;
 
@@ -391,7 +402,7 @@ if (!empty($request['error'])) {
         'Gagal koneksi ke server BMKG.',
 
         [
-            'curl_error' => $request['error']
+            'source' => 'BMKG'
         ],
 
         500
@@ -415,7 +426,7 @@ if ($request['http_code'] !== 200) {
 
         [
             'http_code' => $request['http_code'],
-            'request_url' => $finalUrl
+            'source' => 'BMKG'
         ],
 
         500
@@ -481,8 +492,6 @@ responseJson(
         'cache_expired' => $CACHE_EXPIRED,
 
         'level' => $level,
-
-        'request_url' => $finalUrl,
 
         'result' => $data
 

@@ -1,7 +1,5 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../../includes/session.php';
 
 // Jika sudah login, langsung arahkan ke dashboard index
 if (isset($_SESSION['user_id'])) {
@@ -32,10 +30,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $res = $stmt->get_result();
             $user = $res ? $res->fetch_assoc() : null;
             if ($user && password_verify($password, $user['password'])) {
+                if (!session_regenerate_id(true)) {
+                    throw new RuntimeException('Unable to rotate session ID after login.');
+                }
                 $_SESSION['user_id'] = $user['id'];
                 $_SESSION['username'] = $user['username'];
                 $_SESSION['nama'] = $user['nama'];
                 $_SESSION['role'] = $user['role'];
+                $_SESSION['last_activity'] = time();
+                unset($_SESSION['csrf_token']);
+                generate_csrf_token();
                 
                 logActivity($koneksi, "Login ke sistem", "Auth", "Pengguna " . $user['nama'] . " (" . $user['username'] . ") berhasil login");
 

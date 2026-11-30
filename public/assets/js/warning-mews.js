@@ -29,6 +29,30 @@ const badgeText    = document.getElementById("badge-text");
 const badgeDot     = document.getElementById("badge-dot");
 const badgeWrapper = document.getElementById("api-status-badge");
 
+function escapeHtml(value)
+{
+    const element = document.createElement("div");
+    element.textContent = String(value ?? "");
+    return element.innerHTML;
+}
+
+function safeBmkgImageUrl(value)
+{
+    if (typeof value !== "string" || value.trim() === "") {
+        return "";
+    }
+
+    try {
+        const url = new URL(value, window.location.origin);
+        const allowedHosts = ["api-apps.bmkg.go.id", "static.bmkg.go.id", "cuaca.bmkg.go.id"];
+        return url.protocol === "https:" && allowedHosts.includes(url.hostname)
+            ? url.href
+            : "";
+    } catch {
+        return "";
+    }
+}
+
 /*
 |--------------------------------------------------------------------------
 | INIT
@@ -112,8 +136,8 @@ function renderWarningCard(data)
 {
     const parsed = parseDescription(data.description);
     const images = data.images || {};
-    const img0 = images.image0 || null;
-    const img1 = images.image1 || null;
+    const img0 = safeBmkgImageUrl(images.image0);
+    const img1 = safeBmkgImageUrl(images.image1);
 
     const imagesHTML = `
         <div class="nowcast-images">
@@ -131,7 +155,7 @@ function renderWarningCard(data)
 
                     ${img0 ? `
                         <img
-                            src="${img0}"
+                            src="${escapeHtml(img0)}"
                             alt="Gambar Nowcasting BMKG"
                             decoding="async"
                             fetchpriority="high"
@@ -146,7 +170,7 @@ function renderWarningCard(data)
 
                     ${img1 ? `
                         <img
-                            src="${img1}"
+                            src="${escapeHtml(img1)}"
                             alt="Gambar Deskripsi Nowcasting BMKG"
                             decoding="async"
                             fetchpriority="low"
@@ -166,7 +190,7 @@ function renderWarningCard(data)
         ? `
             <div class="warning-kode">
                 <span class="kode-label">Kode</span>
-                <span class="kode-value">${data.kode}</span>
+                <span class="kode-value">${escapeHtml(data.kode)}</span>
             </div>
         `
         : "";
@@ -176,14 +200,14 @@ function renderWarningCard(data)
 
             <div class="waktu-item">
                 <span class="waktu-label">Berlaku mulai</span>
-                <span class="waktu-value">${data.effective || "-"}</span>
+                <span class="waktu-value">${escapeHtml(data.effective || "-")}</span>
             </div>
 
             <div class="waktu-divider">→</div>
 
             <div class="waktu-item">
                 <span class="waktu-label">Berlaku hingga</span>
-                <span class="waktu-value">${data.expires || "-"}</span>
+                <span class="waktu-value">${escapeHtml(data.expires || "-")}</span>
             </div>
 
         </div>
@@ -191,7 +215,7 @@ function renderWarningCard(data)
 
     const deskripsiHTML = parsed.full
         ? `<div class="warning-desc-full">${parsed.full}</div>`
-        : `<div class="warning-desc-full">${data.description || "-"}</div>`;
+        : `<div class="warning-desc-full">${escapeHtml(data.description || "-")}</div>`;
 
     warningCard.innerHTML = `
 
@@ -203,7 +227,7 @@ function renderWarningCard(data)
                 <div class="warning-header-left">
 
                     <h2 class="warning-headline">
-                        ${data.headline || "Peringatan Dini Cuaca"}
+                        ${escapeHtml(data.headline || "Peringatan Dini Cuaca")}
                     </h2>
                 
                     <div class="warning-badge-row">
@@ -216,7 +240,7 @@ function renderWarningCard(data)
                 <div class="warning-header-right">
 
                     <div class="warning-nomor">
-                        <span class="nomor-value">${data.nomor || "-"}</span>
+                        <span class="nomor-value">${escapeHtml(data.nomor || "-")}</span>
                     </div>
 
                 </div>
@@ -254,7 +278,7 @@ function renderWarningCard(data)
                     </div>
 
                     <div class="warning-area">
-                        ${data.areaDesc}
+                        ${escapeHtml(data.areaDesc)}
                     </div>
 
                 </div>
@@ -324,7 +348,7 @@ function parseDescription(desc)
 {
     if (!desc) return { full: "" };
 
-    const lines = desc
+    const lines = String(desc)
         .replace(/\r\n/g, "\n")
         .split("\n")
         .map(l => l.trim())
@@ -350,8 +374,8 @@ function parseDescription(desc)
 
             html += `
                 <div class="desc-wilayah-item">
-                    <span class="desc-wilayah-nama">${nama}:</span>
-                    <span class="desc-wilayah-isi">${isi}</span>
+                    <span class="desc-wilayah-nama">${escapeHtml(nama)}:</span>
+                    <span class="desc-wilayah-isi">${escapeHtml(isi)}</span>
                 </div>
             `;
 
@@ -363,9 +387,9 @@ function parseDescription(desc)
             }
 
             if (/^Dan dapat meluas/i.test(line)) {
-                html += `<p class="desc-meluas">${line}</p>`;
+                html += `<p class="desc-meluas">${escapeHtml(line)}</p>`;
             } else {
-                html += `<p class="desc-para">${line}</p>`;
+                html += `<p class="desc-para">${escapeHtml(line)}</p>`;
             }
 
         }
@@ -385,13 +409,13 @@ function parseDescription(desc)
 
 function getSeverityBadge(severity, event)
 {
-    const eventText = event || "Peringatan Cuaca Ekstrem";
+    const eventText = escapeHtml(event || "Peringatan Cuaca Ekstrem");
 
     let badgeClass = "badge-warning";
     let icon       = "⚠️";
 
     if (severity) {
-        const s = severity.toLowerCase();
+        const s = String(severity).toLowerCase();
         if (s === "extreme")  { badgeClass = "badge-extreme";  icon = "🔴"; }
         if (s === "severe")   { badgeClass = "badge-severe";   icon = "🟠"; }
         if (s === "moderate") { badgeClass = "badge-moderate"; icon = "🟡"; }
@@ -421,7 +445,7 @@ function updateLastUpdate(effectiveTime)
         return;
     }
 
-    lastUpdateEl.innerHTML = `<strong>${effectiveTime}</strong>`;
+    lastUpdateEl.innerHTML = `<strong>${escapeHtml(effectiveTime)}</strong>`;
 }
 
 /*
@@ -442,7 +466,7 @@ function showError(message)
         <div class="error-icon">⚠️</div>
         <div class="error-content">
             <h3>Terjadi Kesalahan</h3>
-            <p>${message}</p>
+            <p>${escapeHtml(message)}</p>
         </div>
     `;
 }

@@ -10,9 +10,9 @@
  * 4. Return JSON
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../../includes/runtime-errors.php';
+require_once __DIR__ . '/../../includes/request-validation.php';
+require_once __DIR__ . '/../../includes/session.php';
 
 require_once __DIR__ . '/../../config/koneksi.php';
 
@@ -37,9 +37,18 @@ if (!$canViewBeritaChart && !$canViewKegiatanChart) {
 
 // 2. Whitelist & validasi parameter range
 $allowedRanges = ['today', '7days', '1month', '3months', '1year'];
-$range = isset($_GET['range']) ? (string) $_GET['range'] : '7days';
+$range = queryStringParam('range', '7days', 16);
+if ($range === null) {
+    http_response_code(400);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['error' => 'Invalid range parameter']);
+    exit;
+}
 if (!in_array($range, $allowedRanges, true)) {
-    $range = '7days';
+    http_response_code(400);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['error' => 'Invalid range parameter']);
+    exit;
 }
 
 // 3. Hitung tanggal mulai dan format label berdasarkan range
@@ -89,22 +98,37 @@ $endDate = $today->format('Y-m-d');
  */
 function fetchChartData(
     mysqli $db,
-    string $table,
-    string $dateCol,
-    string $groupFormat,
+    string $source,
     string $startDate,
     string $endDate,
     string $intervalType
 ): array {
-    // Pilih ekspresi GROUP BY berdasarkan tipe interval
+    $sources = [
+        'berita' => ['table' => 'berita', 'date_column' => 'tanggal_upload'],
+        'kegiatan' => ['table' => 'kegiatan_terkini', 'date_column' => 'tanggal_upload'],
+    ];
+    $formats = [
+        'hour' => '%H:00',
+        'day' => '%Y-%m-%d',
+        'week' => '%Y-%V',
+        'month' => '%Y-%m',
+    ];
+
+    if (!isset($sources[$source], $formats[$intervalType])) {
+        return [];
+    }
+
+    $table = $sources[$source]['table'];
+    $dateCol = $sources[$source]['date_column'];
+    $groupFormat = $formats[$intervalType];
     if ($intervalType === 'hour') {
-        $selectExpr = "DATE_FORMAT($dateCol, '$groupFormat') AS period";
-        $whereExpr  = "DATE($dateCol) = ?";
+        $selectExpr = "DATE_FORMAT(`$dateCol`, '$groupFormat') AS period";
+        $whereExpr  = "DATE(`$dateCol`) = ?";
         $params     = [$startDate]; // startDate = hari ini
         $types      = 's';
     } else {
-        $selectExpr = "DATE_FORMAT($dateCol, '$groupFormat') AS period";
-        $whereExpr  = "DATE($dateCol) BETWEEN ? AND ?";
+        $selectExpr = "DATE_FORMAT(`$dateCol`, '$groupFormat') AS period";
+        $whereExpr  = "DATE(`$dateCol`) BETWEEN ? AND ?";
         $params     = [$startDate, $endDate];
         $types      = 'ss';
     }
@@ -197,8 +221,8 @@ function formatLabel(string $period, string $intervalType): string
 }
 
 // Ambil data dari DB (hanya jika role berhak melihat grafik tersebut)
-$beritaRaw   = $canViewBeritaChart   ? fetchChartData($koneksi, 'berita', 'tanggal_upload', $groupFormat, $startDate, $endDate, $intervalType) : [];
-$kegiatanRaw = $canViewKegiatanChart ? fetchChartData($koneksi, 'kegiatan_terkini', 'tanggal_upload', $groupFormat, $startDate, $endDate, $intervalType) : [];
+$beritaRaw   = $canViewBeritaChart   ? fetchChartData($koneksi, 'berita', $startDate, $endDate, $intervalType) : [];
+$kegiatanRaw = $canViewKegiatanChart ? fetchChartData($koneksi, 'kegiatan', $startDate, $endDate, $intervalType) : [];
 
 // Bangun label lengkap
 $allPeriods   = buildLabels($startDate, $endDate, $intervalType);

@@ -12,6 +12,18 @@ const GEMPA_API           = `${BASE_API_PATH}/api/bmkg-gempa.php`;
 const KOTA_JAMBI          = "Kota Jambi";
 const KOTA_JAMBI_ADM4     = "15.71.01.1001";
 const PRESENT_WEATHER_API = `${BASE_API_PATH}/api/present-weather.php`;
+const BMKG_IMAGE_HOSTS = new Set(["api-apps.bmkg.go.id", "static.bmkg.go.id", "cuaca.bmkg.go.id"]);
+
+function safeBmkgImageUrl(value)
+{
+    if (typeof value !== "string" || value.trim() === "") return "";
+    try {
+        const url = new URL(value, window.location.origin);
+        return url.protocol === "https:" && BMKG_IMAGE_HOSTS.has(url.hostname) ? url.href : "";
+    } catch {
+        return "";
+    }
+}
 
 const SEVERITY_MAP = {
     "petir"         : 0,
@@ -116,7 +128,7 @@ function renderCuacaSaatIni(item)
             <div class="home-quick-label">Cuaca Saat Ini</div>
             <div class="home-quick-value">${escapeHtml(cuaca.weather_desc)}</div>
             <div class="home-quick-sub">${escapeHtml(lokasi)}</div>
-            <div class="home-quick-sub">${cuaca.t}°C · ${getWindDirection(cuaca.wd_deg).arrow} ${cuaca.ws ?? "-"} km/j</div>
+            <div class="home-quick-sub">${escapeHtml(cuaca.t)}°C · ${escapeHtml(getWindDirection(cuaca.wd_deg).arrow)} ${escapeHtml(cuaca.ws ?? "-")} km/j</div>
         </div>
         <span class="home-quick-arrow">›</span>
     `;
@@ -160,7 +172,7 @@ function renderCuacaSaatIniPresent(present)
             <div class="home-quick-label">Cuaca Saat Ini</div>
             <div class="home-quick-value">${escapeHtml(cuaca.weather_desc)}</div>
             <div class="home-quick-sub">${escapeHtml(lokasi)}</div>
-            <div class="home-quick-sub">${cuaca.t}°C · ${getWindDirection(cuaca.wd_deg).arrow} ${cuaca.ws ?? "-"} km/j</div>
+            <div class="home-quick-sub">${escapeHtml(cuaca.t)}°C · ${escapeHtml(getWindDirection(cuaca.wd_deg).arrow)} ${escapeHtml(cuaca.ws ?? "-")} km/j</div>
         </div>
         <span class="home-quick-arrow">›</span>
     `;
@@ -182,7 +194,7 @@ function renderPrakiraanHariIni(item)
             <div class="home-quick-label">Prakiraan Hari Ini</div>
             <div class="home-quick-value">${escapeHtml(summary.kondisi)}</div>
             <div class="home-quick-sub">${escapeHtml(lokasi)}</div>
-            <div class="home-quick-sub">${summary.suhuMin}°C – ${summary.suhuMax}°C · ${summary.windDirection.arrow} ${summary.avgAngin} km/j</div>
+            <div class="home-quick-sub">${escapeHtml(summary.suhuMin)}°C – ${escapeHtml(summary.suhuMax)}°C · ${escapeHtml(summary.windDirection.arrow)} ${escapeHtml(summary.avgAngin)} km/j</div>
         </div>
         <span class="home-quick-arrow">›</span>
     `;
@@ -271,8 +283,9 @@ function renderWilayahSlider(data)
         const lokasi = item.lokasi?.kotkab || "-";
         const cuaca  = getTerkiniWeather(item);
         const waktu  = formatJam(cuaca.local_datetime, item.lokasi?.timezone);
-        const icon   = cuaca.image
-            ? `<img src="${escapeHtml(cuaca.image)}" alt="${escapeHtml(cuaca.weather_desc)}" loading="lazy">`
+        const imageUrl = safeBmkgImageUrl(cuaca.image);
+        const icon   = imageUrl
+            ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(cuaca.weather_desc)}" loading="lazy">`
             : "";
         const adm2   = item.lokasi?.adm2 || "";
         const nama   = item.lokasi?.kotkab || "";
@@ -280,9 +293,9 @@ function renderWilayahSlider(data)
         return `
             <div class="home-wilayah-card" data-adm2="${escapeHtml(adm2)}" data-nama="${escapeHtml(nama)}">
                 <div class="home-wilayah-name">${escapeHtml(lokasi)}</div>
-                <div class="home-wilayah-time">${waktu}</div>
+                <div class="home-wilayah-time">${escapeHtml(waktu)}</div>
                 <div class="home-wilayah-icon">${icon}</div>
-                <div class="home-wilayah-temp">${cuaca.t} °C</div>
+                <div class="home-wilayah-temp">${escapeHtml(cuaca.t)} °C</div>
                 <div class="home-wilayah-desc">${escapeHtml(cuaca.weather_desc)}</div>
             </div>
         `;
@@ -438,8 +451,9 @@ function renderGempa(gempa)
     }
 
     const targetUrl = "https://inatews.bmkg.go.id/wrs/index3.html";
-    const shakemapHtml = gempa.shakemap_url
-        ? `<img class="home-gempa-shakemap" src="${escapeHtml(gempa.shakemap_url)}" alt="BMKG ShakeMap" loading="lazy" style="cursor:zoom-in;">`
+    const shakemapUrl = safeBmkgImageUrl(gempa.shakemap_url);
+    const shakemapHtml = shakemapUrl
+        ? `<img class="home-gempa-shakemap" src="${escapeHtml(shakemapUrl)}" alt="BMKG ShakeMap" loading="lazy" style="cursor:zoom-in;">`
         : "";
 
     body.innerHTML = `

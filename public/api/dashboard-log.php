@@ -11,9 +11,9 @@
  * 5. Return JSON dengan htmlspecialchars pada output teks
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../../includes/runtime-errors.php';
+require_once __DIR__ . '/../../includes/request-validation.php';
+require_once __DIR__ . '/../../includes/session.php';
 
 require_once __DIR__ . '/../../config/koneksi.php';
 
@@ -51,8 +51,12 @@ $koneksi->query(
 
 // 4. Ambil & validasi parameter paginasi
 $perPage    = 10;
-$rawPage    = isset($_GET['page']) ? (int) $_GET['page'] : 1;
-$page       = max(1, $rawPage);
+$page = queryPositiveIntParam('page');
+if ($page === null) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Invalid page parameter']);
+    exit;
+}
 
 // 5. Hitung total
 $countResult = $koneksi->query("SELECT COUNT(*) AS total FROM activity_log");

@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../includes/runtime-errors.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 
@@ -78,8 +80,9 @@ function requestBMKG(string $url, string $apiKey): array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 30,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HTTPHEADER     => [
             'Accept: application/json',
             'X-API-KEY: ' . $apiKey
@@ -146,7 +149,7 @@ $request = requestBMKG($BMKG_URL, $BMKG_API_KEY);
 
 if ($request['error'] !== '') {
     responseJson(false, 'Gagal koneksi ke server BMKG.', [
-        'curl_error' => $request['error']
+        'source' => 'BMKG'
     ], 500);
 }
 

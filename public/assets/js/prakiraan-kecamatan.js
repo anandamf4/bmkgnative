@@ -12,6 +12,25 @@
 */
 
 const API_URL = "api/bmkg-cuaca.php";
+const BMKG_IMAGE_HOSTS = new Set(["api-apps.bmkg.go.id", "static.bmkg.go.id", "cuaca.bmkg.go.id"]);
+
+function escapeHtml(value)
+{
+    const element = document.createElement("div");
+    element.textContent = String(value ?? "");
+    return element.innerHTML;
+}
+
+function safeBmkgImageUrl(value)
+{
+    if (typeof value !== "string" || value.trim() === "") return "";
+    try {
+        const url = new URL(value, window.location.origin);
+        return url.protocol === "https:" && BMKG_IMAGE_HOSTS.has(url.hostname) ? url.href : "";
+    } catch {
+        return "";
+    }
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -42,9 +61,7 @@ const adm2 = (typeof PAGE_ADM2 !== "undefined")
 
 const namaKabupaten = (typeof PAGE_NAMA !== "undefined")
     ? PAGE_NAMA
-    : decodeURIComponent(
-          new URLSearchParams(window.location.search).get("nama") || "Kabupaten"
-      );
+    : new URLSearchParams(window.location.search).get("nama") || "Kabupaten";
 
 /*
 |--------------------------------------------------------------------------
@@ -169,7 +186,7 @@ function renderDayFilter()
                 class="day-button ${index === selectedDayIndex ? "active" : ""}"
                 data-day="${index}"
             >
-                ${getDayLabel(index, tanggal)}
+                ${escapeHtml(getDayLabel(index, tanggal))}
             </button>
         `;
 
@@ -290,19 +307,16 @@ function renderKecamatan(data)
 
         // Selaraskan dengan hari lain: selalu tampilkan cuaca terburuk di kiri
         const cuacaForLeft  = cuacaTerburuk;
+        const safeImage = safeBmkgImageUrl(cuacaForLeft.image);
 
         const leftHTML = `
-            <img
-                src="${cuacaForLeft.image}"
-                alt="${cuacaForLeft.weather_desc}"
-                loading="lazy"
-            >
+            ${safeImage ? `<img src="${escapeHtml(safeImage)}" alt="${escapeHtml(cuacaForLeft.weather_desc)}" loading="lazy">` : ""}
 
             <div class="kecamatan-text">
 
-                <h4>${lokasi.kecamatan || "-"}</h4>
+                <h4>${escapeHtml(lokasi.kecamatan || "-")}</h4>
 
-                <p>${cuacaForLeft.weather_desc || "-"}</p>
+                <p>${escapeHtml(cuacaForLeft.weather_desc || "-")}</p>
 
             </div>
         `;
@@ -320,11 +334,11 @@ function renderKecamatan(data)
             <div class="kecamatan-range">
 
                 <span class="kecamatan-range-item">
-                    🌡️ ${summary.suhuMin}°–${summary.suhuMax}°C
+                    🌡️ ${escapeHtml(summary.suhuMin)}°–${escapeHtml(summary.suhuMax)}°C
                 </span>
 
                 <span class="kecamatan-range-item">
-                    💧 ${summary.huMin}%–${summary.huMax}%
+                    💧 ${escapeHtml(summary.huMin)}%–${escapeHtml(summary.huMax)}%
                 </span>
 
             </div>
@@ -444,7 +458,7 @@ function renderTimeline(item)
         <div class="hari-group">
 
             <div class="hari-title">
-                📅 ${getDayLabel(selectedDayIndex, tanggalLabel)}
+                📅 ${escapeHtml(getDayLabel(selectedDayIndex, tanggalLabel))}
             </div>
 
             <div class="timeline-cuaca">
@@ -453,44 +467,41 @@ function renderTimeline(item)
     hariData.forEach(cuaca => {
 
         const windDir = getWindDirection(cuaca.wd_deg);
+        const safeImage = safeBmkgImageUrl(cuaca.image);
 
         html += `
 
             <div class="timeline-item">
 
                 <div class="timeline-jam">
-                    ${formatJam(cuaca.local_datetime)}
+                    ${escapeHtml(formatJam(cuaca.local_datetime))}
                 </div>
 
-                <img
-                    src="${cuaca.image}"
-                    alt="${cuaca.weather_desc}"
-                    loading="lazy"
-                >
+                ${safeImage ? `<img src="${escapeHtml(safeImage)}" alt="${escapeHtml(cuaca.weather_desc)}" loading="lazy">` : ""}
 
                 <div class="timeline-suhu">
-                    ${cuaca.t}°C
+                    ${escapeHtml(cuaca.t)}°C
                 </div>
 
                 <div class="timeline-cuaca-text">
-                    ${cuaca.weather_desc}
+                    ${escapeHtml(cuaca.weather_desc)}
                 </div>
 
                 <div class="timeline-extra">
 
                     <div class="info-item">
                         <span class="info-icon">💧</span>
-                        <span class="info-value">${cuaca.hu}%</span>
+                        <span class="info-value">${escapeHtml(cuaca.hu)}%</span>
                     </div>
 
                     <div class="info-item wind-info">
-                        <span class="wind-arrow">${windDir.arrow}</span>
-                        <span class="info-value">${windDir.label} ${cuaca.ws} km/j</span>
+                        <span class="wind-arrow">${escapeHtml(windDir.arrow)}</span>
+                        <span class="info-value">${escapeHtml(windDir.label)} ${escapeHtml(cuaca.ws)} km/j</span>
                     </div>
 
                     <div class="info-item">
                         <span class="info-icon">☁️</span>
-                        <span class="info-value">${cuaca.tcc || "-"}%</span>
+                        <span class="info-value">${escapeHtml(cuaca.tcc || "-")}%</span>
                     </div>
 
                 </div>
@@ -715,7 +726,7 @@ function updateLastUpdate(data)
 
     if (!cuaca) return;
 
-    lastUpdateEl.innerHTML = `<strong>${formatDateTime(cuaca.analysis_date)}</strong>`;
+    lastUpdateEl.innerHTML = `<strong>${escapeHtml(formatDateTime(cuaca.analysis_date))}</strong>`;
 }
 
 function updateTotalWilayah(total)
@@ -781,7 +792,7 @@ function showError(message)
         <div class="error-icon">⚠️</div>
         <div class="error-content">
             <h3>Terjadi Kesalahan</h3>
-            <p>${message}</p>
+            <p>${escapeHtml(message)}</p>
         </div>
     `;
 }
