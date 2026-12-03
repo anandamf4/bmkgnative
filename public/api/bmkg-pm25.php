@@ -21,7 +21,8 @@ if (!in_array($file, $allowedFiles, true)) {
     responseJson(false, 'Parameter file tidak valid.', null, 400);
 }
 
-$BMKG_PM25_URL = 'https://api.bmkg.go.id/pm25/' . $file;
+$BMKG_PM25_SOURCE_FILE = preg_replace('/\.xml$/', '.json', $file);
+$BMKG_PM25_URL = 'https://api.bmkg.go.id/pm25/' . $BMKG_PM25_SOURCE_FILE;
 $PM25_API_KEY = trim(getenv('BMKG_PM25_API_KEY') ?: ($_SERVER['BMKG_PM25_API_KEY'] ?? ''));
 
 $CACHE_DIR = __DIR__ . '/../cache/pm25/';
