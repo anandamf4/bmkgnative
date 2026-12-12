@@ -85,13 +85,6 @@ if ($filePath === null) {
     http_response_code(404);
     exit("Berkas tidak ditemukan.");
 }
-$finfo = finfo_open(FILEINFO_MIME_TYPE);
-if ($finfo === false) {
-    http_response_code(500);
-    exit("Tipe berkas tidak dapat diperiksa.");
-}
-$mime = finfo_file($finfo, $filePath);
-finfo_close($finfo);
 $types = permintaanDataUploadTypes(match ($field) {
     "file_ktp" => "ktp",
     "surat_permohonan", "surat_tarif_nol_rupiah", "surat_pernyataan_nol_rupiah", "file_hasil_penelitian" => "pdf",
@@ -101,6 +94,7 @@ $types = permintaanDataUploadTypes(match ($field) {
     "file_data" => "data",
 });
 $extension = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+$mime = detectPermintaanMimeType($filePath, $extension);
 if (!is_string($mime) || !in_array($mime, $types[$extension] ?? [], true)) {
     http_response_code(404);
     exit("Berkas tidak dapat disajikan karena formatnya tidak valid.");

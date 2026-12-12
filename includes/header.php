@@ -33,9 +33,9 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($pageTitle, ENT_QUOTES, "UTF-8"); ?></title>
-    <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/style.css?v=<?php echo (int) @filemtime(__DIR__ . '/../public/assets/css/style.css'); ?>">
+    <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/style.css?v=<?php echo assetVersion(__DIR__ . '/../public/assets/css/style.css'); ?>">
     <?php if (isset($_SESSION['user_id'])): ?>
-    <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/dashboard-filter-actions.css?v=<?php echo (int) @filemtime(__DIR__ . '/../public/assets/css/dashboard-filter-actions.css'); ?>">
+    <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/dashboard-filter-actions.css?v=<?php echo assetVersion(__DIR__ . '/../public/assets/css/dashboard-filter-actions.css'); ?>">
     <?php endif; ?>
 </head>
 <body>

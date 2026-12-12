@@ -4,18 +4,17 @@
 |==========================================================================
 */
 
-const BASE_API_PATH      = (typeof BASE_PATH !== 'undefined' ? BASE_PATH : '');
-const CUACA_API           = `${BASE_API_PATH}/api/bmkg-cuaca.php`;
-const PM25_API            = `${BASE_API_PATH}/api/bmkg-pm25.php`;
-const NOWCAST_API         = `${BASE_API_PATH}/api/bmkg-nowcast.php`;
-const GEMPA_API           = `${BASE_API_PATH}/api/bmkg-gempa.php`;
-const KOTA_JAMBI          = "Kota Jambi";
-const KOTA_JAMBI_ADM4     = "15.71.01.1001";
+const BASE_API_PATH = (typeof BASE_PATH !== 'undefined' ? BASE_PATH : '');
+const CUACA_API = `${BASE_API_PATH}/api/bmkg-cuaca.php`;
+const PM25_API = `${BASE_API_PATH}/api/bmkg-pm25.php`;
+const NOWCAST_API = `${BASE_API_PATH}/api/bmkg-nowcast.php`;
+const GEMPA_API = `${BASE_API_PATH}/api/bmkg-gempa.php`;
+const KOTA_JAMBI = "Kota Jambi";
+const KOTA_JAMBI_ADM4 = "15.71.01.1001";
 const PRESENT_WEATHER_API = `${BASE_API_PATH}/api/present-weather.php`;
 const BMKG_IMAGE_HOSTS = new Set(["api-apps.bmkg.go.id", "static.bmkg.go.id", "cuaca.bmkg.go.id"]);
 
-function safeBmkgImageUrl(value)
-{
+function safeBmkgImageUrl(value) {
     if (typeof value !== "string" || value.trim() === "") return "";
     try {
         const url = new URL(value, window.location.origin);
@@ -26,16 +25,16 @@ function safeBmkgImageUrl(value)
 }
 
 const SEVERITY_MAP = {
-    "petir"         : 0,
-    "hujan ringan"  : 1,
-    "hujan sedang"  : 1,
-    "hujan lebat"   : 0,
-    "kabut"         : 2,
-    "asap"          : 3,
-    "udara kabur"   : 4,
-    "berawan"       : 5,
-    "cerah berawan" : 6,
-    "cerah"         : 7
+    "petir": 0,
+    "hujan ringan": 1,
+    "hujan sedang": 1,
+    "hujan lebat": 0,
+    "kabut": 2,
+    "asap": 3,
+    "udara kabur": 4,
+    "berawan": 5,
+    "cerah berawan": 6,
+    "cerah": 7
 };
 
 let sliderCards = [];
@@ -46,8 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initHeroSlider();
 });
 
-async function loadHomeData()
-{
+async function loadHomeData() {
     await Promise.allSettled([
         loadCuaca(),
         loadPresentWeatherHome(),
@@ -57,18 +55,56 @@ async function loadHomeData()
     ]);
 }
 
-async function loadPm25()
-{
+function extractLatestPm25Value(item) {
+    if (!item || typeof item !== 'object' || !Array.isArray(item.data) || item.data.length === 0) {
+        return null;
+    }
+
+    const latest = item.data[item.data.length - 1];
+    const raw = latest?.PM25;
+    if (raw === null || raw === undefined || raw === '') {
+        return null;
+    }
+
+    const num = Number(raw);
+    return Number.isFinite(num) ? num : null;
+}
+
+async function fetchPm25ByFile(file) {
+    const response = await fetch(`${PM25_API}?file=${encodeURIComponent(file)}`);
+    if (!response.ok) throw new Error(`Gagal mengambil data kualitas udara (${file}).`);
+
+    const json = await response.json();
+    if (!json.status || !json.data?.pm25) {
+        throw new Error(json.message || `Data kualitas udara (${file}) gagal dimuat.`);
+    }
+
+    return json.data.pm25;
+}
+
+async function loadPm25() {
     setQuickLoading("quick-udara", true);
 
     try {
-        const response = await fetch(PM25_API);
-        if (!response.ok) throw new Error("Gagal mengambil data kualitas udara.");
+        let primaryData = null;
+        try {
+            primaryData = await fetchPm25ByFile("pm25_jm3.xml");
+        } catch (primaryError) {
+            console.warn("PM2.5 Kota Jambi gagal dimuat, beralih ke Muaro Jambi:", primaryError);
+        }
 
-        const json = await response.json();
-        if (!json.status) throw new Error(json.message || "Data kualitas udara gagal dimuat.");
+        if (extractLatestPm25Value(primaryData) !== null) {
+            renderAirQuality(primaryData);
+            return;
+        }
 
-        renderAirQuality(json.data?.pm25 || null);
+        const fallbackData = await fetchPm25ByFile("pm25_jm4.xml");
+        if (extractLatestPm25Value(fallbackData) !== null || !primaryData) {
+            renderAirQuality(fallbackData);
+            return;
+        }
+
+        renderAirQuality(primaryData);
     } catch (error) {
         console.error(error);
         setQuickError("quick-udara", "Gagal memuat");
@@ -81,8 +117,7 @@ async function loadPm25()
 |--------------------------------------------------------------------------
 */
 
-async function loadCuaca()
-{
+async function loadCuaca() {
     setQuickLoading("quick-cuaca", true);
     setQuickLoading("quick-prakiraan", true);
 
@@ -94,7 +129,7 @@ async function loadCuaca()
         if (!json.status) throw new Error(json.message || "Data cuaca gagal dimuat.");
 
         const data = json.data?.result?.data || [];
-        const jambi  = data.find(item => item.lokasi?.kotkab === KOTA_JAMBI) || data[0];
+        const jambi = data.find(item => item.lokasi?.kotkab === KOTA_JAMBI) || data[0];
 
         if (jambi) {
             renderPrakiraanHariIni(jambi);
@@ -111,14 +146,13 @@ async function loadCuaca()
     }
 }
 
-function renderCuacaSaatIni(item)
-{
+function renderCuacaSaatIni(item) {
     const el = document.getElementById("quick-cuaca");
     if (!el) return;
 
     const cuaca = item && item.cuaca ? getTerkiniWeather(item) : { weather_desc: "Tidak tersedia", t: "-", wd_deg: null, ws: "-", local_datetime: "" };
     const lokasi = item?.lokasi?.kotkab || KOTA_JAMBI;
-    const waktu  = formatDateTime(cuaca.local_datetime);
+    const waktu = formatDateTime(cuaca.local_datetime);
 
     el.innerHTML = `
         <div class="home-quick-icon">
@@ -134,8 +168,7 @@ function renderCuacaSaatIni(item)
     `;
 }
 
-async function loadPresentWeatherHome()
-{
+async function loadPresentWeatherHome() {
     const el = document.getElementById("quick-cuaca");
     if (!el) return;
 
@@ -156,8 +189,7 @@ async function loadPresentWeatherHome()
     }
 }
 
-function renderCuacaSaatIniPresent(present)
-{
+function renderCuacaSaatIniPresent(present) {
     const el = document.getElementById("quick-cuaca");
     if (!el) return;
 
@@ -178,13 +210,12 @@ function renderCuacaSaatIniPresent(present)
     `;
 }
 
-function renderPrakiraanHariIni(item)
-{
+function renderPrakiraanHariIni(item) {
     const el = document.getElementById("quick-prakiraan");
     if (!el) return;
 
     const summary = getDaySummary(item, 0);
-    const lokasi  = item.lokasi?.kotkab || "Jambi";
+    const lokasi = item.lokasi?.kotkab || "Jambi";
 
     el.innerHTML = `
         <div class="home-quick-icon">
@@ -200,8 +231,7 @@ function renderPrakiraanHariIni(item)
     `;
 }
 
-function renderAirQuality(item)
-{
+function renderAirQuality(item) {
     const el = document.getElementById("quick-udara");
     if (!el) return;
 
@@ -216,9 +246,7 @@ function renderAirQuality(item)
         : null;
 
     const jam = latest?.JAM ?? "-";
-    const pm25 = typeof latest?.PM25 === 'number' || typeof latest?.PM25 === 'string'
-        ? Number(latest.PM25)
-        : null;
+    const pm25 = extractLatestPm25Value(item);
 
     const category = getAirQualityCategory(pm25);
     const pm25Text = pm25 !== null && !Number.isNaN(pm25) ? pm25.toFixed(1) : '-';
@@ -244,8 +272,7 @@ function renderAirQuality(item)
     el.style.cursor = "pointer";
 }
 
-function getAirQualityCategory(value)
-{
+function getAirQualityCategory(value) {
     if (value === null || Number.isNaN(value)) {
         return null;
     }
@@ -269,8 +296,7 @@ function getAirQualityCategory(value)
     return { label: 'Berbahaya', class: 'aq-status--berbahaya' };
 }
 
-function renderWilayahSlider(data)
-{
+function renderWilayahSlider(data) {
     const track = document.getElementById("home-slider-track");
     if (!track) return;
 
@@ -281,14 +307,14 @@ function renderWilayahSlider(data)
 
     sliderCards = data.map(item => {
         const lokasi = item.lokasi?.kotkab || "-";
-        const cuaca  = getTerkiniWeather(item);
-        const waktu  = formatJam(cuaca.local_datetime, item.lokasi?.timezone);
+        const cuaca = getTerkiniWeather(item);
+        const waktu = formatJam(cuaca.local_datetime, item.lokasi?.timezone);
         const imageUrl = safeBmkgImageUrl(cuaca.image);
-        const icon   = imageUrl
+        const icon = imageUrl
             ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(cuaca.weather_desc)}" loading="lazy">`
             : "";
-        const adm2   = item.lokasi?.adm2 || "";
-        const nama   = item.lokasi?.kotkab || "";
+        const adm2 = item.lokasi?.adm2 || "";
+        const nama = item.lokasi?.kotkab || "";
 
         return `
             <div class="home-wilayah-card" data-adm2="${escapeHtml(adm2)}" data-nama="${escapeHtml(nama)}">
@@ -310,8 +336,7 @@ function renderWilayahSlider(data)
     setTimeout(updateSliderButtons, 100);
 }
 
-function bindSliderCardLinks()
-{
+function bindSliderCardLinks() {
     const cards = document.querySelectorAll(".home-wilayah-card");
     const base = typeof BASE_PATH !== 'undefined' ? BASE_PATH : '';
 
@@ -342,8 +367,7 @@ function bindSliderCardLinks()
     });
 }
 
-function setSliderError(message)
-{
+function setSliderError(message) {
     const track = document.getElementById("home-slider-track");
     if (track) {
         track.innerHTML = `<p class="home-gempa-loading">${escapeHtml(message)}</p>`;
@@ -356,8 +380,7 @@ function setSliderError(message)
 |--------------------------------------------------------------------------
 */
 
-async function loadNowcast()
-{
+async function loadNowcast() {
     setQuickLoading("quick-nowcast", true);
 
     try {
@@ -376,8 +399,7 @@ async function loadNowcast()
     }
 }
 
-function renderNowcast(peringatan)
-{
+function renderNowcast(peringatan) {
     const el = document.getElementById("quick-nowcast");
     if (!el) return;
 
@@ -418,8 +440,7 @@ function renderNowcast(peringatan)
 |--------------------------------------------------------------------------
 */
 
-async function loadGempa()
-{
+async function loadGempa() {
     const body = document.getElementById("home-gempa-body");
     if (!body) return;
 
@@ -440,8 +461,7 @@ async function loadGempa()
     }
 }
 
-function renderGempa(gempa)
-{
+function renderGempa(gempa) {
     const body = document.getElementById("home-gempa-body");
     if (!body) return;
 
@@ -529,8 +549,7 @@ function renderGempa(gempa)
 |--------------------------------------------------------------------------
 */
 
-function bindSliderNav()
-{
+function bindSliderNav() {
     const prev = document.getElementById("home-slider-prev");
     const next = document.getElementById("home-slider-next");
     const outer = document.querySelector(".home-slider-track-outer");
@@ -568,8 +587,7 @@ function bindSliderNav()
     outer.addEventListener("scroll", debounce(updateSliderButtons, 50));
 }
 
-function updateSliderButtons()
-{
+function updateSliderButtons() {
     const prev = document.getElementById("home-slider-prev");
     const next = document.getElementById("home-slider-next");
     const outer = document.querySelector(".home-slider-track-outer");
@@ -589,8 +607,7 @@ function updateSliderButtons()
 |--------------------------------------------------------------------------
 */
 
-function getTerkiniWeather(item)
-{
+function getTerkiniWeather(item) {
     const hariIni = item.cuaca?.[0] || [];
 
     if (!hariIni.length) {
@@ -600,30 +617,29 @@ function getTerkiniWeather(item)
     const now = Date.now();
 
     return hariIni.reduce((closest, cuaca) => {
-        const diffThis    = Math.abs(now - new Date(cuaca.local_datetime).getTime());
+        const diffThis = Math.abs(now - new Date(cuaca.local_datetime).getTime());
         const diffClosest = Math.abs(now - new Date(closest.local_datetime).getTime());
         return diffThis < diffClosest ? cuaca : closest;
     });
 }
 
-function getDaySummary(item, dayIndex)
-{
+function getDaySummary(item, dayIndex) {
     const hariData = item.cuaca?.[dayIndex] || [];
 
     if (!hariData.length) {
         return {
-            suhuMin       : "-",
-            suhuMax       : "-",
-            huMin         : "-",
-            huMax         : "-",
-            avgAngin      : "-",
-            windDirection : { arrow: "", label: "" },
-            kondisi       : "Tidak tersedia"
+            suhuMin: "-",
+            suhuMax: "-",
+            huMin: "-",
+            huMax: "-",
+            avgAngin: "-",
+            windDirection: { arrow: "", label: "" },
+            kondisi: "Tidak tersedia"
         };
     }
 
     const suhu = hariData.map(c => c.t).filter(v => v !== null && v !== undefined);
-    const hu   = hariData.map(c => c.hu).filter(v => v !== null && v !== undefined);
+    const hu = hariData.map(c => c.hu).filter(v => v !== null && v !== undefined);
     const windSpeed = hariData.map(c => c.ws).filter(v => v !== null && v !== undefined);
     const windDirDeg = hariData.map(c => c.wd_deg).filter(v => v !== null && v !== undefined);
     const worst = hariData.reduce((w, c) =>
@@ -635,7 +651,7 @@ function getDaySummary(item, dayIndex)
         : "-";
 
     const windDirection = windSpeed.length && windDirDeg.length
-        ? (function() {
+        ? (function () {
             let u = 0;
             let v = 0;
 
@@ -650,13 +666,13 @@ function getDaySummary(item, dayIndex)
             if (avgDeg < 0) avgDeg += 360;
 
             const directions = [
-                { label: "U",  arrow: "↑" },
+                { label: "U", arrow: "↑" },
                 { label: "TL", arrow: "↗" },
-                { label: "T",  arrow: "→" },
+                { label: "T", arrow: "→" },
                 { label: "TG", arrow: "↘" },
-                { label: "S",  arrow: "↓" },
+                { label: "S", arrow: "↓" },
                 { label: "BD", arrow: "↙" },
-                { label: "B",  arrow: "←" },
+                { label: "B", arrow: "←" },
                 { label: "BL", arrow: "↖" }
             ];
 
@@ -665,65 +681,61 @@ function getDaySummary(item, dayIndex)
         : { arrow: "", label: "" };
 
     return {
-        suhuMin       : suhu.length ? Math.min(...suhu) : "-",
-        suhuMax       : suhu.length ? Math.max(...suhu) : "-",
-        huMin         : hu.length   ? Math.min(...hu)   : "-",
-        huMax         : hu.length   ? Math.max(...hu)   : "-",
+        suhuMin: suhu.length ? Math.min(...suhu) : "-",
+        suhuMax: suhu.length ? Math.max(...suhu) : "-",
+        huMin: hu.length ? Math.min(...hu) : "-",
+        huMax: hu.length ? Math.max(...hu) : "-",
         avgAngin,
         windDirection,
-        kondisi       : worst.weather_desc
+        kondisi: worst.weather_desc
     };
 }
 
-function getSeverityScore(desc)
-{
+function getSeverityScore(desc) {
     const key = (desc || "").toLowerCase().trim();
     return SEVERITY_MAP[key] ?? 4;
 }
 
-function getWindDirection(deg)
-{
+function getWindDirection(deg) {
     if (deg === null || deg === undefined) {
         return { arrow: "↑", label: "U" };
     }
 
     const directions = [
-        { label: "U",  arrow: "↑" },
+        { label: "U", arrow: "↑" },
         { label: "TL", arrow: "↗" },
-        { label: "T",  arrow: "→" },
+        { label: "T", arrow: "→" },
         { label: "TG", arrow: "↘" },
-        { label: "S",  arrow: "↓" },
+        { label: "S", arrow: "↓" },
         { label: "BD", arrow: "↙" },
-        { label: "B",  arrow: "←" },
+        { label: "B", arrow: "←" },
         { label: "BL", arrow: "↖" }
     ];
 
     return directions[Math.round(deg / 45) % 8];
 }
 
-function formatDateTime(datetime)
-{
+function formatDateTime(datetime) {
     if (!datetime) return "-";
     const date = new Date(datetime);
     if (isNaN(date.getTime())) return datetime;
 
     return date.toLocaleDateString("id-ID", {
-        day   : "numeric",
-        month : "long",
-        year  : "numeric",
-        hour  : "2-digit",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
         minute: "2-digit"
     }) + " WIB";
 }
 
-function formatJam(datetime, timezone)
-{
+function formatJam(datetime, timezone) {
     if (!datetime) return "- WIB";
     const date = new Date(datetime);
     if (isNaN(date.getTime())) return "- WIB";
 
     const jam = date.toLocaleTimeString("id-ID", {
-        hour  : "2-digit",
+        hour: "2-digit",
         minute: "2-digit",
         hour12: false
     });
@@ -735,8 +747,7 @@ function formatJam(datetime, timezone)
     return `${jam} ${tz}`;
 }
 
-function setQuickLoading(id, loading)
-{
+function setQuickLoading(id, loading) {
     const el = document.getElementById(id);
     if (!el) return;
 
@@ -745,22 +756,19 @@ function setQuickLoading(id, loading)
     }
 }
 
-function setQuickError(id, message)
-{
+function setQuickError(id, message) {
     const el = document.getElementById(id);
     if (!el) return;
     el.innerHTML = `<span class="home-quick-loading">${escapeHtml(message)}</span>`;
 }
 
-function escapeHtml(text)
-{
+function escapeHtml(text) {
     const div = document.createElement("div");
     div.textContent = text ?? "";
     return div.innerHTML;
 }
 
-function debounce(fn, delay)
-{
+function debounce(fn, delay) {
     let timer;
     return (...args) => {
         clearTimeout(timer);
@@ -776,8 +784,7 @@ function debounce(fn, delay)
 let currentHeroSlide = 0;
 let heroSlideInterval = null;
 
-function initHeroSlider()
-{
+function initHeroSlider() {
     const slides = document.querySelectorAll(".hero-slide");
     const dots = document.querySelectorAll(".hero-dot");
     if (!slides.length) return;

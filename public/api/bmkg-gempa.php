@@ -93,8 +93,6 @@ function requestBMKG(string $url, string $apiKey): array
     $httpCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
     $error    = curl_error($curl);
 
-    curl_close($curl);
-
     return [
         'response'  => $response,
         'http_code' => $httpCode,

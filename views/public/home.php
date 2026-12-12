@@ -5,9 +5,9 @@ $homePage = true;
 require_once __DIR__ . '/../../config/koneksi.php';
 include __DIR__ . '/../../includes/header.php';
 
-$versiHomeCSS = (int) @filemtime(__DIR__ . "/../../public/assets/css/home.css");
-$versiHomeJS  = (int) @filemtime(__DIR__ . "/../../public/assets/js/home.js");
-$versiSat     = (int) @filemtime(__DIR__ . "/../../public/assets/css/satelit.css");
+$versiHomeCSS = assetVersion(__DIR__ . "/../../public/assets/css/home.css");
+$versiHomeJS  = assetVersion(__DIR__ . "/../../public/assets/js/home.js");
+$versiSat     = assetVersion(__DIR__ . "/../../public/assets/css/satelit.css");
 
 function homeExcerpt(string $text, int $limit = 100): string
 {
@@ -618,8 +618,8 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
     };
 </script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="<?php echo BASE_PATH; ?>/assets/js/hotspot.js?v=<?php echo (int) @filemtime(__DIR__ . '/../../public/assets/js/hotspot.js'); ?>"></script>
+<script src="<?php echo BASE_PATH; ?>/assets/js/hotspot.js?v=<?php echo assetVersion(__DIR__ . '/../../public/assets/js/hotspot.js'); ?>"></script>
 <script src="<?php echo BASE_PATH; ?>/assets/js/home.js?v=<?= $versiHomeJS ?>"></script>
-<script src="<?php echo BASE_PATH; ?>/assets/js/satelit.js?v=<?php echo (int) @filemtime(__DIR__ . '/../../public/assets/js/satelit.js'); ?>"></script>
+<script src="<?php echo BASE_PATH; ?>/assets/js/satelit.js?v=<?php echo assetVersion(__DIR__ . '/../../public/assets/js/satelit.js'); ?>"></script>
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

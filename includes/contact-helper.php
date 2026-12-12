@@ -3,6 +3,13 @@
 function getContactTypeDefinitions(): array
 {
     return [
+        "instagram" => [
+            "label" => "Instagram",
+            "field" => "url",
+            "input_label" => "Tautan Instagram",
+            "placeholder" => "https://instagram.com/akun",
+            "fab_color" => "#e1306c",
+        ],
         "whatsapp" => [
             "label" => "WhatsApp",
             "field" => "url",
@@ -30,13 +37,6 @@ function getContactTypeDefinitions(): array
             "input_label" => "Nomor Fax",
             "placeholder" => "Contoh: 0741-xxxxxxx",
             "fab_color" => "#7c3aed",
-        ],
-        "instagram" => [
-            "label" => "Instagram",
-            "field" => "url",
-            "input_label" => "Tautan Instagram",
-            "placeholder" => "https://instagram.com/akun",
-            "fab_color" => "#e1306c",
         ],
         "lainnya" => [
             "label" => "Lainnya",
@@ -67,7 +67,7 @@ function ensureContactUsTable(mysqli $koneksi): void
 function fetchAllContacts(mysqli $koneksi): array
 {
     $items = [];
-    $res = $koneksi->query("SELECT * FROM contact_us ORDER BY FIELD(tipe, 'whatsapp','telepon','email','fax','instagram','lainnya'), id ASC");
+    $res = $koneksi->query("SELECT * FROM contact_us ORDER BY FIELD(tipe, 'instagram','whatsapp','telepon','email','fax','lainnya'), id ASC");
     if ($res instanceof mysqli_result) {
         while ($row = $res->fetch_assoc()) {
             $items[] = $row;

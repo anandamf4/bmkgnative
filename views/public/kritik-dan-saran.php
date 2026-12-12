@@ -69,7 +69,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $tanggal = date("Y-m-d");
 
         $errors = [];
-        if ($nama === "") $errors[] = "Nama Lengkap wajib diisi.";
+        if ($nama === "") {
+            $errors[] = "Nama Lengkap wajib diisi.";
+        } elseif (
+            preg_match('/^[\p{L}][\p{L}\s.,\'\-]{0,149}$/u', $nama) !== 1
+            || strpos($nama, '..') !== false
+        ) {
+            $errors[] = "Nama Lengkap hanya boleh berisi huruf, spasi, dan tanda baca nama yang valid.";
+        }
         if ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = "Email wajib valid.";
         if (!in_array($jenisKelamin, ["Laki-laki", "Perempuan"], true)) $errors[] = "Jenis Kelamin wajib dipilih.";
         if ($noHpWa === "") $errors[] = "No. Handphone / Whatsapp wajib diisi.";

@@ -178,7 +178,6 @@ curl_setopt_array($curl, [
 $response = curl_exec($curl);
 $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
 $error    = curl_error($curl);
-curl_close($curl);
 
 if ($error !== '') {
     if (is_array($staleEntry) && isset($staleEntry['data'])) {

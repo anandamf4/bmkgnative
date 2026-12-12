@@ -228,6 +228,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $retryAfter = consumePermintaanTicketAttempt($koneksi);
         if ($retryAfter > 0) {
             $retryMinutes = (int) ceil($retryAfter / 60);
+            unset($_SESSION["searched_ticket_no"]);
             $_SESSION["flash_message"] = "Batas percobaan pengecekan tiket tercapai. Silakan coba lagi dalam {$retryMinutes} menit.";
             $_SESSION["flash_type"] = "error";
             header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
@@ -1378,8 +1379,7 @@ include __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<!-- html2pdf & Tab Switching Scripts -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<!-- Tab Switching Scripts -->
 <script>
 function switchTab(tabName) {
     const formTab = document.getElementById("tab-content-form");

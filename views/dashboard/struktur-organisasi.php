@@ -94,11 +94,9 @@ function optimizeAndMoveImage(string $tmpPath, string $targetFs, string $ext): b
     } elseif ($ext === 'webp' && function_exists('imagewebp')) {
         $success = @imagewebp($image, $targetFs, 75);
     } else {
-        imagedestroy($image);
         return @move_uploaded_file($tmpPath, $targetFs);
     }
     
-    imagedestroy($image);
     return $success;
 }
 

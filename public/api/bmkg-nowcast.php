@@ -302,8 +302,6 @@ function checkImageExists(string $url): array
         $contentType = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
         $error       = curl_error($ch);
 
-        curl_close($ch);
-
         if ($httpCode === 200 || $httpCode === 404) {
             return [
                 'exists'       => ($httpCode === 200),
@@ -408,7 +406,6 @@ function downloadImagesToCache(array $imagesToDownload): void
         }
 
         curl_multi_remove_handle($multiHandle, $ch);
-        curl_close($ch);
 
         flock($lockHandle, LOCK_UN);
         fclose($lockHandle);
@@ -466,8 +463,6 @@ function requestURL(string $url, string $etag = '', string $lastModified = ''): 
     $response = curl_exec($curl);
     $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
     $error    = curl_error($curl);
-
-    curl_close($curl);
 
     return [
         'response'      => $response,
@@ -543,7 +538,6 @@ function requestMultipleURLs(array $urls): array
         ];
 
         curl_multi_remove_handle($multiHandle, $ch);
-        curl_close($ch);
 
     }
 
@@ -581,7 +575,6 @@ function requestNowcastingApi(string $url, string $apiKey): array
     $httpCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
     $contentType = (string) curl_getinfo($curl, CURLINFO_CONTENT_TYPE);
     $error    = curl_error($curl);
-    curl_close($curl);
 
     return [
         'response'     => $response,

@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../includes/request-validation.php';
 
 $adm2 = queryStringParam('adm2', '', 16);
-$namaKabupaten = queryStringParam('nama', 'Kabupaten', 120);
+$namaKabupaten = queryStringParam('nama', 'Kabupaten', 80);
 $dayInput = queryStringParam('day', '0', 2);
 $selectedDay = $dayInput !== null && preg_match('/^[0-9]{1,2}$/', $dayInput) === 1
     ? (int) $dayInput
@@ -12,6 +12,9 @@ if (
     $adm2 === null
     || ($adm2 !== '' && !isJambiAdministrativeCode($adm2, 2))
     || $namaKabupaten === null
+    || trim($namaKabupaten) === ''
+    || preg_match('/^[A-Za-z][A-Za-z\s.\-]{0,79}$/', trim($namaKabupaten)) !== 1
+    || strpos($namaKabupaten, '--') !== false
     || $selectedDay < 0
     || $selectedDay > 10
 ) {
@@ -19,12 +22,14 @@ if (
     exit('Parameter prakiraan tidak valid.');
 }
 
+$namaKabupaten = trim($namaKabupaten);
+
 $pageTitle = "Prakiraan Kecamatan {$namaKabupaten} - Website Informasi BMKG";
 include __DIR__ . '/../../includes/header.php';
 
-$versiCSS    = time();
-$versimCSS   = time();
-$versiJS     = time();
+$versiCSS    = assetVersion(__DIR__ . '/../../public/assets/css/prakiraan-cuaca.css');
+$versimCSS   = assetVersion(__DIR__ . '/../../public/assets/css/prakiraan-cuaca-mobile.css');
+$versiJS     = assetVersion(__DIR__ . '/../../public/assets/js/prakiraan-kecamatan.js');
 ?>
 
 <link

@@ -50,6 +50,61 @@ function permintaanDataUploadTypes(string $kind): array
     }
 }
 
+function detectPermintaanMimeType(string $filePath, string $extension = ''): ?string
+{
+    if (function_exists('finfo_open') && defined('FILEINFO_MIME_TYPE')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo !== false) {
+            $mime = finfo_file($finfo, $filePath);
+            if (is_string($mime) && $mime !== '') {
+                return $mime;
+            }
+        }
+    }
+
+    if (function_exists('mime_content_type')) {
+        $mime = mime_content_type($filePath);
+        if (is_string($mime) && $mime !== '') {
+            return $mime;
+        }
+    }
+
+    $header = @file_get_contents($filePath, false, null, 0, 16);
+    if (!is_string($header) || $header === '') {
+        return null;
+    }
+
+    if (str_starts_with($header, '%PDF-')) {
+        return 'application/pdf';
+    }
+    if (str_starts_with($header, "\xFF\xD8\xFF")) {
+        return 'image/jpeg';
+    }
+    if (str_starts_with($header, "\x89PNG\r\n\x1a\n")) {
+        return 'image/png';
+    }
+    if (strlen($header) >= 12 && substr($header, 0, 4) === 'RIFF' && substr($header, 8, 4) === 'WEBP') {
+        return 'image/webp';
+    }
+    if (str_starts_with($header, "PK\x03\x04") || str_starts_with($header, "PK\x05\x06")) {
+        return 'application/zip';
+    }
+    if (str_starts_with($header, "Rar!\x1a\x07")) {
+        return 'application/x-rar-compressed';
+    }
+    if (str_starts_with($header, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")) {
+        return $extension === 'xls' ? 'application/vnd.ms-excel' : 'application/msword';
+    }
+    if ($extension === 'txt' || $extension === 'csv') {
+        $sample = @file_get_contents($filePath, false, null, 0, 4096);
+        if (is_string($sample) && strpos($sample, "\x00") === false) {
+            return 'text/plain';
+        }
+    }
+
+    return null;
+}
+
 function validatePermintaanUploadContent(string $temporaryPath, string $originalName, array $types): ?array
 {
     $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
@@ -57,12 +112,7 @@ function validatePermintaanUploadContent(string $temporaryPath, string $original
         return null;
     }
 
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    if ($finfo === false) {
-        throw new RuntimeException("Pemeriksaan tipe berkas tidak tersedia.");
-    }
-    $mime = finfo_file($finfo, $temporaryPath);
-    finfo_close($finfo);
+    $mime = detectPermintaanMimeType($temporaryPath, $extension);
     if (!is_string($mime) || !in_array($mime, $types[$extension], true)) {
         return null;
     }

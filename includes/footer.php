@@ -332,9 +332,9 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
         </span>
     </button>
 </div>
-<script src="<?php echo BASE_PATH; ?>/assets/js/contact-fab.js?v=<?php echo (int) @filemtime(__DIR__ . '/../public/assets/js/contact-fab.js'); ?>"></script>
+<script src="<?php echo BASE_PATH; ?>/assets/js/contact-fab.js?v=<?php echo assetVersion(__DIR__ . '/../public/assets/js/contact-fab.js'); ?>"></script>
 <?php endif; ?>
 
-<script src="<?php echo BASE_PATH; ?>/assets/js/main.js?v=<?php echo (int) @filemtime(__DIR__ . '/../public/assets/js/main.js'); ?>"></script>
+<script src="<?php echo BASE_PATH; ?>/assets/js/main.js?v=<?php echo assetVersion(__DIR__ . '/../public/assets/js/main.js'); ?>"></script>
 </body>
 </html>

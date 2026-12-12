@@ -187,8 +187,6 @@ function requestBMKG(
 
     $error = curl_error($curl);
 
-    curl_close($curl);
-
     return [
 
         'response' => $response,

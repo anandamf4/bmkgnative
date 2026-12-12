@@ -3,6 +3,21 @@
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
+if (!headers_sent()) {
+    header_remove('X-Powered-By');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+}
+
+if (!function_exists('assetVersion')) {
+    function assetVersion(string $filePath): string
+    {
+        $mtime = @filemtime($filePath);
+        return $mtime === false ? '1' : dechex((int) $mtime);
+    }
+}
+
 $requestPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
 $isFileDelivery = in_array($requestPath, [
     '/exports/pdf/permintaan-data',
@@ -29,6 +44,11 @@ if (!function_exists('logApplicationFailure')) {
 set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
     if (!(error_reporting() & $severity)) {
         return false;
+    }
+
+    if ($severity === E_DEPRECATED || $severity === E_USER_DEPRECATED) {
+        error_log(sprintf('PHP Deprecated: %s in %s:%d', $message, basename($file), $line));
+        return true;
     }
 
     throw new ErrorException($message, 0, $severity, $file, $line);
