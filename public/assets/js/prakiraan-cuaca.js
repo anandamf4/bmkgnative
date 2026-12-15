@@ -111,6 +111,14 @@ let selectedDayIndex = 0;
 |--------------------------------------------------------------------------
 */
 
+// Tombol Back memulihkan halaman dari cache browser lengkap dengan gaya "pudar" milik klik sebelumnya
+window.addEventListener("pageshow", () => {
+    document.querySelectorAll(".kabupaten-card").forEach(card => {
+        card.style.opacity = "";
+        card.style.transform = "";
+    });
+});
+
 document.addEventListener("DOMContentLoaded", () => {
     init();
 });

@@ -15,7 +15,7 @@ if (!headers_sent()) {
         . "font-src 'self' https://fonts.gstatic.com; "
         . "img-src 'self' data: blob: https://*.bmkg.go.id https://*.tile.openstreetmap.org https://images.unsplash.com; "
         . "connect-src 'self'; "
-        . "frame-src 'self' blob: https://maps.google.com https://www.google.com; "
+        . "frame-src 'self' blob: https://www.youtube-nocookie.com https://maps.google.com https://www.google.com; "
         . "frame-ancestors 'self'; form-action 'self'; base-uri 'self'");
     if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
         header('Strict-Transport-Security: max-age=31536000');
