@@ -5,6 +5,9 @@ CREATE TABLE IF NOT EXISTS `hotspot_dataset` (
   `id` int UNSIGNED NOT NULL AUTO_INCREMENT,
   `judul` varchar(220) COLLATE utf8mb4_unicode_ci NOT NULL,
   `file` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tanggal` date DEFAULT NULL,
+  `jam` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pagi',
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)

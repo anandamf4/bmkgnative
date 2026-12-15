@@ -1104,7 +1104,7 @@ if (isset($_GET["ajax"]) && $_GET["ajax"] === "1") {
 include __DIR__ . '/../../includes/header.php';
 ?>
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/lib/leaflet/leaflet.css">
 
 <section class="container" style="padding-top: 10px; padding-bottom: 24px;">
     <a href="<?php echo BASE_PATH; ?>/dashboard" style="display: inline-block; margin-bottom: 20px; text-decoration: none; color: #0056b3; font-weight: 600;">&larr; Kembali ke Dashboard</a>
@@ -1906,7 +1906,7 @@ window.HOTSPOT_MAP = {
     zoom: 8
 };
 </script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="<?php echo BASE_PATH; ?>/assets/lib/leaflet/leaflet.js"></script>
 <script src="<?php echo BASE_PATH; ?>/assets/js/hotspot.js?v=<?php echo (int) @filemtime(__DIR__ . '/../../public/assets/js/hotspot.js'); ?>"></script>
 
 <script>

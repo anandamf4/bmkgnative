@@ -1224,7 +1224,7 @@ include __DIR__ . '/../../includes/header.php';
 </section><!-- /.container -->
 
 <!-- Chart.js CDN -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="<?php echo BASE_PATH; ?>/assets/lib/chart.umd.js"></script>
 
 <script>
 (function () {

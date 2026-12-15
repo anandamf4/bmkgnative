@@ -191,7 +191,8 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
     }
 
     $hotspotTableCheck = $koneksi->query("SHOW TABLES LIKE 'hotspot_dataset'");
-    if ($hotspotTableCheck instanceof mysqli_result && $hotspotTableCheck->num_rows > 0) {
+    if ($hotspotTableCheck instanceof mysqli_result && $hotspotTableCheck->num_rows > 0
+        && $koneksi->query("SHOW COLUMNS FROM hotspot_dataset LIKE 'status'")->num_rows > 0) {
         $hotspotTableCheck->free();
 
         $hotspotResult = $koneksi->query(
@@ -259,7 +260,7 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
 
 <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/home.css?v=<?= $versiHomeCSS ?>">
 <link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/css/satelit.css?v=<?= $versiSat ?>">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/lib/leaflet/leaflet.css">
 
 <div class="home-page">
 
@@ -617,7 +618,7 @@ if (isset($koneksi) && $koneksi instanceof mysqli) {
         zoom: 8
     };
 </script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="<?php echo BASE_PATH; ?>/assets/lib/leaflet/leaflet.js"></script>
 <script src="<?php echo BASE_PATH; ?>/assets/js/hotspot.js?v=<?php echo assetVersion(__DIR__ . '/../../public/assets/js/hotspot.js'); ?>"></script>
 <script src="<?php echo BASE_PATH; ?>/assets/js/home.js?v=<?= $versiHomeJS ?>"></script>
 <script src="<?php echo BASE_PATH; ?>/assets/js/satelit.js?v=<?php echo assetVersion(__DIR__ . '/../../public/assets/js/satelit.js'); ?>"></script>

@@ -50,17 +50,17 @@ function ensureKritikSaranTable(mysqli $koneksi): void
 ensureKritikSaranTable($koneksi);
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    // Verifikasi CSRF token sebelum memproses action apapun
-    if (!verify_csrf_token()) {
-        $_SESSION["flash_message"] = "Terjadi kesalahan, silakan coba lagi.";
-        $_SESSION["flash_type"] = "error";
-        header("Location: " . BASE_PATH . "/kritik-dan-saran");
-        exit;
+    // Input ditolak dengan status 4xx (bukan redirect ke halaman 200) agar jelas bagi klien dan scanner
+    $csrfValid = verify_csrf_token();
+    if (!$csrfValid) {
+        http_response_code(403);
+        $message = "Terjadi kesalahan, silakan coba lagi.";
+        $messageType = "error";
     }
 
     $action = (string) ($_POST["action"] ?? "create");
 
-    if ($action === "create") {
+    if ($csrfValid && $action === "create") {
         $nama = cleanText((string) ($_POST["nama_lengkap"] ?? ""));
         $email = cleanText((string) ($_POST["email"] ?? ""));
         $jenisKelamin = cleanText((string) ($_POST["jenis_kelamin"] ?? ""));
@@ -79,12 +79,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
         if ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = "Email wajib valid.";
         if (!in_array($jenisKelamin, ["Laki-laki", "Perempuan"], true)) $errors[] = "Jenis Kelamin wajib dipilih.";
-        if ($noHpWa === "") $errors[] = "No. Handphone / Whatsapp wajib diisi.";
-        if ($isiMasukan === "") $errors[] = "Saran / Kritik / Masukan wajib diisi.";
+        if (strlen($email) > 150) $errors[] = "Email terlalu panjang.";
+        if (preg_match('/^\+?[0-9][0-9 \-]{7,19}$/D', $noHpWa) !== 1) $errors[] = "No. Handphone / Whatsapp tidak valid.";
+        if (strlen($isiMasukan) < 10 || strlen($isiMasukan) > 5000 || preg_match('/\S\s+\S/', $isiMasukan) !== 1) {
+            $errors[] = "Saran / Kritik / Masukan minimal 2 kata (10 sampai 5000 karakter).";
+        }
 
         if (count($errors) > 0) {
-            $_SESSION["flash_message"] = implode(" ", $errors);
-            $_SESSION["flash_type"] = "error";
+            http_response_code(400);
+            $message = implode(" ", $errors);
+            $messageType = "error";
         } else {
             $stmt = $koneksi->prepare("INSERT INTO kritik_dan_saran (nama_lengkap, email, jenis_kelamin, no_hp_wa, tanggal, isi_masukan) VALUES (?, ?, ?, ?, ?, ?)");
             if ($stmt) {
@@ -94,9 +98,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $_SESSION["flash_message"] = $ok ? "Kritik/Saran berhasil dikirim. Terima kasih atas masukan Anda." : "Gagal mengirim data.";
                 $_SESSION["flash_type"] = $ok ? "success" : "error";
             }
+            header("Location: " . BASE_PATH . "/kritik-dan-saran");
+            exit;
         }
-        header("Location: " . BASE_PATH . "/kritik-dan-saran");
-        exit;
     }
 }
 

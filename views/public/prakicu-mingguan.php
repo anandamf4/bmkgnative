@@ -196,11 +196,8 @@ include __DIR__ . '/../../includes/header.php';
                         if ($embedUrl):
                         ?>
                             <div class="pmg-video-container" style="margin-top: 24px; border-radius: 12px; overflow: hidden; border: 1px solid #e3eaf3; aspect-ratio: 16/9; max-width: 800px; margin-left: auto; margin-right: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.06);">
-                                <iframe src="<?php echo htmlspecialchars($embedUrl, ENT_QUOTES, "UTF-8"); ?>" 
-                                        style="width: 100%; height: 100%; display: block; border: none;" 
-                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-                                        allowfullscreen>
-                                </iframe>
+                                <a href="<?php echo htmlspecialchars(str_replace('/embed/', '/watch?v=', $embedUrl), ENT_QUOTES, "UTF-8"); ?>" target="_blank" rel="noopener noreferrer"
+                                   style="display: flex; align-items: center; justify-content: center; height: 100%; background: #1a2b56; color: #fff; font-weight: bold; text-decoration: none;">&#9654; Tonton video di YouTube</a>
                             </div>
                         <?php endif; ?>
                     <?php endif; ?>

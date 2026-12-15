@@ -2,7 +2,12 @@
 require_once __DIR__ . '/../../includes/request-validation.php';
 
 $adm2 = queryStringParam('adm2', '', 16);
-$namaKabupaten = queryStringParam('nama', 'Kabupaten', 80);
+// Nama diambil dari kode wilayah, bukan dari URL, sehingga ?nama= tidak berpengaruh apa pun
+$daftarKabupaten = [
+    '15.01' => 'Kerinci', '15.02' => 'Merangin', '15.03' => 'Sarolangun', '15.04' => 'Batang Hari',
+    '15.05' => 'Muaro Jambi', '15.06' => 'Tanjung Jabung Barat', '15.07' => 'Tanjung Jabung Timur',
+    '15.08' => 'Bungo', '15.09' => 'Tebo', '15.71' => 'Kota Jambi', '15.72' => 'Kota Sungai Penuh',
+];
 $dayInput = queryStringParam('day', '0', 2);
 $selectedDay = $dayInput !== null && preg_match('/^[0-9]{1,2}$/', $dayInput) === 1
     ? (int) $dayInput
@@ -10,11 +15,7 @@ $selectedDay = $dayInput !== null && preg_match('/^[0-9]{1,2}$/', $dayInput) ===
 
 if (
     $adm2 === null
-    || ($adm2 !== '' && !isJambiAdministrativeCode($adm2, 2))
-    || $namaKabupaten === null
-    || trim($namaKabupaten) === ''
-    || preg_match('/^[A-Za-z][A-Za-z\s.\-]{0,79}$/', trim($namaKabupaten)) !== 1
-    || strpos($namaKabupaten, '--') !== false
+    || ($adm2 !== '' && !isset($daftarKabupaten[$adm2]))
     || $selectedDay < 0
     || $selectedDay > 10
 ) {
@@ -22,7 +23,7 @@ if (
     exit('Parameter prakiraan tidak valid.');
 }
 
-$namaKabupaten = trim($namaKabupaten);
+$namaKabupaten = $daftarKabupaten[$adm2] ?? 'Kabupaten';
 
 $pageTitle = "Prakiraan Kecamatan {$namaKabupaten} - Website Informasi BMKG";
 include __DIR__ . '/../../includes/header.php';

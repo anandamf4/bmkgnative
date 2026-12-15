@@ -23,6 +23,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($username === '' || $password === '') {
         $error = 'Username dan Password wajib diisi.';
     } else {
+        // shortcut: dihitung per IP di file sementara (pengguna satu NAT berbagi jatah); pindah ke database jika server lebih dari satu
+        $throttleFile = sys_get_temp_dir() . '/bmkg-login-' . hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '');
+        $throttle = fopen($throttleFile, 'c+');
+        flock($throttle, LOCK_EX);
+        $attempts = array_filter(json_decode(stream_get_contents($throttle), true) ?: [], fn($t) => $t > time() - 900);
+        $blocked = count($attempts) >= 5;
+        if (!$blocked) {
+            $attempts[] = time();
+            ftruncate($throttle, 0);
+            rewind($throttle);
+            fwrite($throttle, json_encode(array_values($attempts)));
+        }
+        fclose($throttle);
+
+        if ($blocked) {
+            http_response_code(429);
+            $error = 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.';
+        } else {
         $stmt = $koneksi->prepare("SELECT * FROM users WHERE username = ? LIMIT 1");
         if ($stmt) {
             $stmt->bind_param("s", $username);
@@ -33,6 +51,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 if (!session_regenerate_id(true)) {
                     throw new RuntimeException('Unable to rotate session ID after login.');
                 }
+                @unlink($throttleFile);
                 $_SESSION['user_id'] = $user['id'];
                 $_SESSION['username'] = $user['username'];
                 $_SESSION['nama'] = $user['nama'];
@@ -51,6 +70,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
             $error = 'Terjadi kesalahan sistem.';
         }
+        } // end else (batas percobaan)
     } // end else (validasi username/password)
     } // end else (CSRF valid)
 }
