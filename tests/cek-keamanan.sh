@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pakai: sh tests/cek-keamanan.sh http://10.21.224.52
-B=${1:?"isi alamat situs"}; J=$(mktemp); gagal=0
+B=${1:?"http://10.21.224.52"}; J=$(mktemp); gagal=0
 cek() { if [ "$2" = "$3" ]; then echo "OK    $1"; else echo "GAGAL $1 (harap $2, dapat $3)"; gagal=1; fi; }
 token=$(curl -s -c "$J" -b "$J" "$B/kritik-dan-saran" | sed -n 's/.*name="csrf_token" value="\([a-f0-9]*\)".*/\1/p')
 kirim() { curl -s -o /dev/null -w '%{http_code}' -b "$J" "$B/kritik-dan-saran" -d "csrf_token=$token" -d action=create \

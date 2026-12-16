@@ -76,6 +76,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 $pageTitle = "Login Dashboard - BMKG";
+// Login gagal tidak boleh berstatus 200 (429 dari pembatas percobaan dipertahankan)
+if ($error !== '' && http_response_code() === 200) {
+    http_response_code(401);
+}
+
 include __DIR__ . '/../../includes/header.php';
 ?>
 

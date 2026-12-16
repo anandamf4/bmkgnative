@@ -187,6 +187,10 @@ if ($latestDateResult instanceof mysqli_result) {
     $latestDateResult->free();
 }
 
+if (isset($_GET['jam']) && !in_array($_GET['jam'], ['pagi', 'sore'], true)) {
+    http_response_code(400);
+    exit('Parameter tidak valid.');
+}
 $startInput = $_GET['tanggal_mulai'] ?? $latestAvailableDate;
 $endInput = $_GET['tanggal_selesai'] ?? $latestAvailableDate;
 $jamInput = $_GET['jam'] ?? $latestJam;
@@ -201,8 +205,12 @@ $selectedDatasetIds = [];
 
 if (!$isValidDate($startDate) || !$isValidDate($endDate)) {
     $filterError = 'Silakan pilih tanggal yang valid.';
+    if (isset($_GET['tanggal_mulai']) || isset($_GET['tanggal_selesai'])) {
+        http_response_code(400);
+    }
 } elseif ($startDate > $endDate) {
     $filterError = 'Tanggal awal tidak boleh melewati tanggal akhir.';
+    http_response_code(400);
 } else {
     $queryStartDate = $jam === 'pagi'
         ? (new DateTimeImmutable($startDate))->modify('+1 day')->format('Y-m-d')
