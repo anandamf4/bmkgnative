@@ -38,11 +38,12 @@ use Dompdf\Options;
 $nomorTiket = normalizePermintaanTicketNumber((string) ($_GET['tiket'] ?? ''));
 
 if ($nomorTiket === null) {
+    recordPermintaanTicketFailure($koneksi);
     http_response_code(400);
     die('Parameter tiket tidak valid.');
 }
 
-$retryAfter = consumePermintaanTicketAttempt($koneksi);
+$retryAfter = getPermintaanTicketRetryAfter($koneksi);
 if ($retryAfter > 0) {
     http_response_code(429);
     header('Retry-After: ' . $retryAfter);
@@ -67,6 +68,7 @@ if ($result instanceof mysqli_result) {
 $stmt->close();
 
 if ($data === null) {
+    recordPermintaanTicketFailure($koneksi);
     http_response_code(404);
     die('Data permintaan tidak ditemukan untuk tiket: ' . htmlspecialchars($nomorTiket, ENT_QUOTES, 'UTF-8'));
 }

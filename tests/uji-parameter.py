@@ -43,7 +43,7 @@ def post(path, fields):
     return get(B+path, data=data, op=op)
 forms = [
  ("/kritik-dan-saran", {"action":"create","jenis_kelamin":"Laki-laki","nama_lengkap":"Budi","email":"a@b.id","no_hp_wa":"081234567890","isi_masukan":"situs sudah bagus sekali"}),
- ("/permintaan-data", {"action":"check_ticket","nomor_tiket":"PD-20260101-0001"}),
+ ("/permintaan-data", {"action":"check_ticket","ticket_no":"BMKG-JMB-010126-ABCD1234EFGH"}),
  ("/permintaan-data", {"action":"create","nama_lengkap":"Budi","instansi":"X","jabatan":"Y","alamat":"alamat lengkap","no_hp_wa":"081234567890","email":"a@b.id","kebutuhan_data":"data cuaca","periode_waktu":"2026","lokasi_wilayah":"Jambi"}),
 ]
 for path, base in forms:
