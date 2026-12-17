@@ -21,7 +21,7 @@ function getYoutubeEmbedUrl(string $url): ?string
 {
     $pattern = '/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/|youtube\.com\/shorts\/)([^"&?\/ ]{11})/';
     if (preg_match($pattern, $url, $matches)) {
-        return "https://www.youtube-nocookie.com/embed/" . $matches[1];
+        return "https://www.youtube.com/embed/" . $matches[1];
     }
     return null;
 }
@@ -196,8 +196,11 @@ include __DIR__ . '/../../includes/header.php';
                         if ($embedUrl):
                         ?>
                             <div class="pmg-video-container" style="margin-top: 24px; border-radius: 12px; overflow: hidden; border: 1px solid #e3eaf3; aspect-ratio: 16/9; max-width: 800px; margin-left: auto; margin-right: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.06);">
-                                <button type="button" data-yt="<?php echo htmlspecialchars($embedUrl, ENT_QUOTES, "UTF-8"); ?>"
-                                        style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border: 0; cursor: pointer; background: #1a2b56; color: #fff; font-weight: bold; font-size: 1rem;">&#9654; Putar video</button>
+                                <iframe src="<?php echo htmlspecialchars($embedUrl, ENT_QUOTES, "UTF-8"); ?>" 
+                                        style="width: 100%; height: 100%; display: block; border: none;" 
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                                        allowfullscreen>
+                                </iframe>
                             </div>
                         <?php endif; ?>
                     <?php endif; ?>
@@ -207,18 +210,4 @@ include __DIR__ . '/../../includes/header.php';
     <?php endif; ?>
 </section>
 
-<script>
-// Video dimuat hanya setelah tombol diklik, sehingga halaman tidak menghubungi YouTube saat dibuka
-document.addEventListener('click', function (e) {
-    var btn = e.target.closest('[data-yt]');
-    if (!btn) return;
-    var frame = document.createElement('iframe');
-    frame.src = btn.dataset.yt + '?autoplay=1';
-    frame.title = 'Video prakiraan cuaca mingguan';
-    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    frame.allowFullscreen = true;
-    frame.style.cssText = 'width:100%;height:100%;border:0;display:block';
-    btn.replaceWith(frame);
-});
-</script>
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

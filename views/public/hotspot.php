@@ -187,10 +187,6 @@ if ($latestDateResult instanceof mysqli_result) {
     $latestDateResult->free();
 }
 
-if (isset($_GET['jam']) && !in_array($_GET['jam'], ['pagi', 'sore'], true)) {
-    http_response_code(400);
-    exit('Parameter tidak valid.');
-}
 $startInput = $_GET['tanggal_mulai'] ?? $latestAvailableDate;
 $endInput = $_GET['tanggal_selesai'] ?? $latestAvailableDate;
 $jamInput = $_GET['jam'] ?? $latestJam;
@@ -205,12 +201,8 @@ $selectedDatasetIds = [];
 
 if (!$isValidDate($startDate) || !$isValidDate($endDate)) {
     $filterError = 'Silakan pilih tanggal yang valid.';
-    if (isset($_GET['tanggal_mulai']) || isset($_GET['tanggal_selesai'])) {
-        http_response_code(400);
-    }
 } elseif ($startDate > $endDate) {
     $filterError = 'Tanggal awal tidak boleh melewati tanggal akhir.';
-    http_response_code(400);
 } else {
     $queryStartDate = $jam === 'pagi'
         ? (new DateTimeImmutable($startDate))->modify('+1 day')->format('Y-m-d')
@@ -267,7 +259,7 @@ $selectedDatasetCount = count($selectedDatasetIds);
 include __DIR__ . '/../../includes/header.php';
 ?>
 
-<link rel="stylesheet" href="<?php echo BASE_PATH; ?>/assets/lib/leaflet/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
 <section class="hsp-page">
     <div class="hsp-page-head">
@@ -377,7 +369,7 @@ window.HOTSPOT_MAP = {
     zoom: 8
 };
 </script>
-<script src="<?php echo BASE_PATH; ?>/assets/lib/leaflet/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="<?php echo BASE_PATH; ?>/assets/js/hotspot.js?v=<?php echo (int) @filemtime(__DIR__ . '/../../public/assets/js/hotspot.js'); ?>"></script>
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

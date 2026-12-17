@@ -10,12 +10,12 @@ if (!headers_sent()) {
     header('Referrer-Policy: strict-origin-when-cross-origin');
     // shortcut: 'unsafe-inline' dipertahankan karena banyak script/onclick inline; ganti ke nonce setelah dipindah ke file .js
     header("Content-Security-Policy: default-src 'self'; "
-        . "script-src 'self' 'unsafe-inline'; "
-        . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        . "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+        . "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; "
         . "font-src 'self' https://fonts.gstatic.com; "
-        . "img-src 'self' data: blob: https://*.bmkg.go.id https://*.tile.openstreetmap.org https://images.unsplash.com; "
+        . "img-src 'self' data: blob: https://*.bmkg.go.id https://*.tile.openstreetmap.org https://unpkg.com https://images.unsplash.com; "
         . "connect-src 'self'; "
-        . "frame-src 'self' blob: https://www.youtube-nocookie.com https://maps.google.com https://www.google.com; "
+        . "frame-src 'self' blob: https://www.youtube.com https://maps.google.com https://www.google.com; "
         . "frame-ancestors 'self'; form-action 'self'; base-uri 'self'");
     if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
         header('Strict-Transport-Security: max-age=31536000');
