@@ -209,6 +209,12 @@ function truncateUrl(string $url, int $max = 48): string
 
 ensurePrakicuMingguanTable($koneksi);
 
+$koneksi->query(
+    "UPDATE prakicu_mingguan
+     SET status = 'arsip'
+     WHERE status = 'publish' AND tanggal_berakhir IS NOT NULL AND tanggal_berakhir < CURDATE()"
+);
+
 // Handlers POST
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
@@ -416,9 +422,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if ($action === "edit") {
-        if ($statusInput === "publish") {
-            autoArchivePreviousPublishPMG($koneksi, $id);
-        }
         $stmt = $koneksi->prepare(
             "UPDATE prakicu_mingguan SET judul=?, file=?, tautan_video=?, deskripsi=?, tanggal_berlaku=?, tanggal_berakhir=?, status=? WHERE id=?"
         );
@@ -426,6 +429,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $stmt->bind_param("sssssssi", $judul, $filePath, $tautanVideo, $deskripsi, $tanggalBerlaku, $tanggalBerakhir, $statusInput, $id);
             $ok = $stmt->execute();
             $stmt->close();
+            if ($ok && $statusInput === "publish") {
+                autoArchivePreviousPublishPMG($koneksi, $id);
+            }
             if ($ok && $newUpload !== "" && $oldFilePath !== "" && $oldFilePath !== $newUpload) {
                 deleteUploadedFile($oldFilePath);
             }
@@ -433,16 +439,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["flash_type"] = $ok ? "success" : "error";
         }
     } else {
-        if ($statusInput === "publish") {
-            autoArchivePreviousPublishPMG($koneksi, 0);
-        }
         $stmt = $koneksi->prepare(
             "INSERT INTO prakicu_mingguan (judul, file, tautan_video, deskripsi, tanggal_berlaku, tanggal_berakhir, status) VALUES (?, ?, ?, ?, ?, ?, ?)"
         );
         if ($stmt) {
             $stmt->bind_param("sssssss", $judul, $filePath, $tautanVideo, $deskripsi, $tanggalBerlaku, $tanggalBerakhir, $statusInput);
             $ok = $stmt->execute();
+            $newId = (int) $koneksi->insert_id;
             $stmt->close();
+            if ($ok && $newId > 0 && $statusInput === "publish") {
+                autoArchivePreviousPublishPMG($koneksi, $newId);
+            }
             $_SESSION["flash_message"] = $ok ? "Data prakicu mingguan berhasil disimpan." : "Gagal menyimpan data.";
             $_SESSION["flash_type"] = $ok ? "success" : "error";
         }

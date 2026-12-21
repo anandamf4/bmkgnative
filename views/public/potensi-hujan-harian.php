@@ -63,6 +63,12 @@ function formatTanggalIndo(string $date): string
 
 ensurePotensiHujanHarianTable($koneksi);
 
+$koneksi->query(
+    "UPDATE potensi_hujan_harian
+     SET status = 'arsip'
+     WHERE status = 'publish' AND tanggal_berakhir < CURDATE()"
+);
+
 $activeRecord = null;
 $stmtActive = $koneksi->prepare(
     "SELECT * FROM potensi_hujan_harian
@@ -78,21 +84,6 @@ if ($stmtActive) {
         $resActive->free();
     }
     $stmtActive->close();
-}
-
-if (!$activeRecord) {
-    $stmtActive2 = $koneksi->prepare(
-        "SELECT * FROM potensi_hujan_harian WHERE status = 'publish' ORDER BY id DESC LIMIT 1"
-    );
-    if ($stmtActive2) {
-        $stmtActive2->execute();
-        $resActive2 = $stmtActive2->get_result();
-        $activeRecord = ($resActive2 instanceof mysqli_result) ? $resActive2->fetch_assoc() : null;
-        if ($resActive2 instanceof mysqli_result) {
-            $resActive2->free();
-        }
-        $stmtActive2->close();
-    }
 }
 
 $displayImages = [];

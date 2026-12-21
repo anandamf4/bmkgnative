@@ -176,6 +176,12 @@ function formatTanggalIndo(string $date): string
 
 ensurePotensiHujanHarianTable($koneksi);
 
+$koneksi->query(
+    "UPDATE potensi_hujan_harian
+     SET status = 'arsip'
+     WHERE status = 'publish' AND tanggal_berakhir < CURDATE()"
+);
+
 // Handlers POST
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {

@@ -93,8 +93,21 @@ function ensurePrakicuMingguanTable(mysqli $koneksi): void
 
 ensurePrakicuMingguanTable($koneksi);
 
+$koneksi->query(
+    "UPDATE prakicu_mingguan
+     SET status = 'arsip'
+     WHERE status = 'publish' AND tanggal_berakhir IS NOT NULL AND tanggal_berakhir < CURDATE()"
+);
+
 $items = [];
-$resItems = $koneksi->query("SELECT * FROM prakicu_mingguan WHERE status = 'publish' ORDER BY id DESC");
+$resItems = $koneksi->query(
+    "SELECT * FROM prakicu_mingguan
+     WHERE status = 'publish'
+       AND (tanggal_berlaku IS NULL OR tanggal_berlaku <= CURDATE())
+       AND (tanggal_berakhir IS NULL OR tanggal_berakhir >= CURDATE())
+     ORDER BY tanggal_berlaku DESC, id DESC
+     LIMIT 1"
+);
 if ($resItems instanceof mysqli_result) {
     while ($row = $resItems->fetch_assoc()) {
         $items[] = $row;
