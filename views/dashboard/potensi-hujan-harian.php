@@ -176,12 +176,6 @@ function formatTanggalIndo(string $date): string
 
 ensurePotensiHujanHarianTable($koneksi);
 
-$koneksi->query(
-    "UPDATE potensi_hujan_harian
-     SET status = 'arsip'
-     WHERE status = 'publish' AND tanggal_berakhir < CURDATE()"
-);
-
 // Handlers POST
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
@@ -231,8 +225,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if ($action === "bulk_archive") {
-        $rawIds = $_POST["ids"] ?? [];
-        if (is_array($rawIds) && count($rawIds) > 0) {
+        $rawIds = explode(",", (string) ($_POST["ids_csv"] ?? ""));
+        if (count($rawIds) > 0) {
             $cleanIds = array_map("intval", $rawIds);
             $cleanIds = array_values(array_filter($cleanIds, function ($v) { return $v > 0; }));
             if (count($cleanIds) > 0) {
@@ -260,8 +254,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             header("Location: " . BASE_PATH . "/dashboard/potensi-hujan-harian");
             exit;
         }
-        $rawIds = $_POST["ids"] ?? [];
-        if (is_array($rawIds) && count($rawIds) > 0) {
+        $rawIds = explode(",", (string) ($_POST["ids_csv"] ?? ""));
+        if (count($rawIds) > 0) {
             $cleanIds = array_map("intval", $rawIds);
             $cleanIds = array_values(array_filter($cleanIds, function ($v) { return $v > 0; }));
             if (count($cleanIds) > 0) {
@@ -495,6 +489,20 @@ if ($stmtData) {
     $stmtData->close();
 }
 
+// Semua ID yang cocok dengan filter (lintas halaman), untuk "pilih semua"
+$allIds = [];
+$stmtIds = $koneksi->prepare("SELECT id FROM potensi_hujan_harian WHERE $where");
+if ($stmtIds) {
+    if ($bindTypes !== "") $stmtIds->bind_param($bindTypes, ...$bindValues);
+    $stmtIds->execute();
+    $resIds = $stmtIds->get_result();
+    if ($resIds instanceof mysqli_result) {
+        while ($row = $resIds->fetch_assoc()) $allIds[] = (string) $row["id"];
+        $resIds->free();
+    }
+    $stmtIds->close();
+}
+
 $allModalItems = [];
 $resAll = $koneksi->query("SELECT * FROM potensi_hujan_harian ORDER BY id DESC");
 if ($resAll instanceof mysqli_result) {
@@ -598,6 +606,7 @@ if (isset($_GET["ajax"]) && (int) $_GET["ajax"] === 1) {
         "rowsHtml" => renderPotensiHujanRows($items, $offset),
         "paginationHtml" => renderPotensiHujanPagination($totalPages, $page, $filterSearch, $filterTglMulai, $filterTglSelesai, $filterStatus),
         "totalData" => $totalData,
+        "allIds" => $allIds,
     ]);
     exit;
 }
@@ -1195,7 +1204,7 @@ include __DIR__ . '/../../includes/header.php';
             <table class="request-table">
                 <thead>
                     <tr>
-                        <th style="width: 40px; text-align: center;"><input type="checkbox" id="phh-header-check" class="phh-checkbox"></th>
+                        <th style="width: 40px; text-align: center;"><input type="checkbox" id="phh-header-check" class="phh-checkbox" title="Pilih semua data (semua halaman)" aria-label="Pilih semua data di semua halaman"></th>
                         <th style="text-align: center;">No</th>
                         <th style="text-align: center;">Judul</th>
                         <th style="text-align: center;">Tanggal Berlaku</th>
@@ -1428,6 +1437,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 const result = await response.json();
 
                 tbodyEl.innerHTML = result.rowsHtml || "";
+                allMatchingIds = result.allIds || [];
+                // Data yang tidak lagi cocok dengan filter dibuang agar tidak ikut diproses
+                const stillMatching = new Set(allMatchingIds);
+                selectedBulkIds.forEach(function (id) { if (!stillMatching.has(id)) selectedBulkIds.delete(id); });
                 if (paginationEl) paginationEl.innerHTML = result.paginationHtml || "";
                 if (typeof updateBulkUI === "function") {
                     updateBulkUI();
@@ -1554,6 +1567,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const idsHolder = document.getElementById("phh-bulk-ids-holder");
 
     const selectedBulkIds = new Set();
+    let allMatchingIds = <?php echo json_encode($allIds); ?>;
 
     function updateBulkUI() {
         const visibleChecks = Array.from(document.querySelectorAll(".phh-item-check"));
@@ -1564,22 +1578,24 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const totalCount = selectedBulkIds.size;
         if (countText) {
-            countText.textContent = totalCount + " data dipilih";
+            countText.textContent = totalCount + " dari " + allMatchingIds.length + " data dipilih";
         }
 
-        const isAllVisibleChecked = visibleChecks.length > 0 && visibleChecks.every(function (ch) {
-            return selectedBulkIds.has(String(ch.value));
-        });
-        if (headerCheck) headerCheck.checked = isAllVisibleChecked;
+        if (headerCheck) {
+            const isAll = allMatchingIds.length > 0 && allMatchingIds.every(function (id) {
+                return selectedBulkIds.has(id);
+            });
+            headerCheck.checked = isAll;
+            headerCheck.indeterminate = !isAll && totalCount > 0;
+        }
     }
 
-    function toggleAllVisible(checked) {
-        document.querySelectorAll(".phh-item-check").forEach(function (ch) {
-            const val = String(ch.value);
+    function toggleAll(checked) {
+        allMatchingIds.forEach(function (id) {
             if (checked) {
-                selectedBulkIds.add(val);
+                selectedBulkIds.add(id);
             } else {
-                selectedBulkIds.delete(val);
+                selectedBulkIds.delete(id);
             }
         });
         updateBulkUI();
@@ -1594,7 +1610,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (headerCheck) {
         headerCheck.addEventListener("change", function () {
-            toggleAllVisible(headerCheck.checked);
+            toggleAll(headerCheck.checked);
         });
     }
 
@@ -1632,20 +1648,18 @@ document.addEventListener("DOMContentLoaded", function () {
                 confirmMsg = "Yakin ingin menghapus " + count + " data yang dipilih?";
             }
 
-            if (confirmMsg && !confirm(confirmMsg)) {
+            if (confirmMsg && !(action === "bulk_delete" ? (prompt(confirmMsg + " Ketik HAPUS untuk melanjutkan.") || "").trim().toUpperCase() === "HAPUS" : confirm(confirmMsg))) {
                 return;
             }
 
             if (bulkActionInput && idsHolder && bulkForm) {
                 bulkActionInput.value = action;
                 idsHolder.innerHTML = "";
-                selectedBulkIds.forEach(function (idVal) {
-                    const input = document.createElement("input");
-                    input.type = "hidden";
-                    input.name = "ids[]";
-                    input.value = idVal;
-                    idsHolder.appendChild(input);
-                });
+                const input = document.createElement("input");
+                input.type = "hidden";
+                input.name = "ids_csv";
+                input.value = Array.from(selectedBulkIds).join(",");
+                idsHolder.appendChild(input);
                 bulkForm.submit();
             }
         });
