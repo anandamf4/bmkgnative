@@ -10,8 +10,7 @@ $permintaanDataPendingCount = 0;
 if (!isset($koneksi)) {
     @include __DIR__ . "/../config/koneksi.php";
 }
-if (isset($koneksi) && $koneksi instanceof mysqli
-    && $koneksi->query("SHOW TABLES LIKE 'permintaan_data'")->num_rows > 0) {
+if (isset($koneksi) && $koneksi instanceof mysqli) {
     $statusColRes = $koneksi->query("SHOW COLUMNS FROM permintaan_data LIKE 'status'");
     $hasStatusCol = ($statusColRes instanceof mysqli_result) && $statusColRes->num_rows > 0;
     if ($statusColRes instanceof mysqli_result) {

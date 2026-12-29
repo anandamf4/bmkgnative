@@ -41,20 +41,15 @@ function ensurePermintaanTicketAttemptTable(mysqli $koneksi): void
     }
 }
 
-function permintaanTicketAddressHash(): string
+function consumePermintaanTicketAttempt(mysqli $koneksi): int
 {
+    ensurePermintaanTicketAttemptTable($koneksi);
+
     $remoteAddress = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     if (filter_var($remoteAddress, FILTER_VALIDATE_IP) === false) {
         throw new RuntimeException('Alamat IP klien tidak tersedia untuk pembatasan percobaan tiket.');
     }
-    return hash('sha256', $remoteAddress);
-}
-
-// Hanya percobaan GAGAL (format salah / tiket tidak ada) yang dihitung; pengecekan dan unduhan tiket yang benar tidak memakai jatah
-function recordPermintaanTicketFailure(mysqli $koneksi): void
-{
-    ensurePermintaanTicketAttemptTable($koneksi);
-    $addressHash = permintaanTicketAddressHash();
+    $addressHash = hash('sha256', $remoteAddress);
 
     $stmt = $koneksi->prepare(
         "INSERT INTO permintaan_data_ticket_attempts (ip_hash, window_started_at, attempts)
@@ -77,13 +72,6 @@ function recordPermintaanTicketFailure(mysqli $koneksi): void
     if (!$koneksi->query("DELETE FROM permintaan_data_ticket_attempts WHERE window_started_at < DATE_SUB(NOW(), INTERVAL 1 DAY)")) {
         throw new RuntimeException('Gagal membersihkan catatan percobaan tiket: ' . $koneksi->error);
     }
-}
-
-// Hanya membaca: detik sampai boleh mencoba lagi (0 = boleh)
-function getPermintaanTicketRetryAfter(mysqli $koneksi): int
-{
-    ensurePermintaanTicketAttemptTable($koneksi);
-    $addressHash = permintaanTicketAddressHash();
 
     $stmt = $koneksi->prepare(
         "SELECT attempts, GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), DATE_ADD(window_started_at, INTERVAL 15 MINUTE))) AS retry_after
@@ -106,8 +94,11 @@ function getPermintaanTicketRetryAfter(mysqli $koneksi): int
     }
     $stmt->close();
 
-    if (!is_array($attempt) || (int) $attempt['attempts'] <= 10) {
-        return 0;
+    if (!is_array($attempt)) {
+        throw new RuntimeException('Catatan percobaan tiket tidak ditemukan setelah dicatat.');
     }
-    return (int) $attempt['retry_after'];
+
+    return (int) ($attempt['attempts'] ?? 0) > 10
+        ? max(1, (int) ($attempt['retry_after'] ?? 0))
+        : 0;
 }

@@ -20,22 +20,6 @@ if (isset($_SESSION["flash_message"], $_SESSION["flash_type"])) {
     unset($_SESSION["flash_message"], $_SESSION["flash_type"]);
 }
 
-class PermintaanRenderInPlace extends RuntimeException
-{
-}
-
-// Sukses: redirect (PRG). Gagal: tampilkan halaman langsung dengan status 400 agar penolakan terlihat jelas oleh klien dan scanner
-function permintaanRedirect(string $url): void
-{
-    if (($_SESSION["flash_type"] ?? "") === "error") {
-        http_response_code(400);
-        parse_str((string) parse_url($url, PHP_URL_QUERY), $_GET);
-        throw new PermintaanRenderInPlace();
-    }
-    header("Location: " . $url);
-    exit;
-}
-
 function cleanText(string $value): string
 {
     $value = trim($value);
@@ -229,36 +213,26 @@ if (is_string($contactPersonWhatsapp) && str_starts_with($contactPersonWhatsapp,
     $contactPersonWhatsapp = '62' . substr($contactPersonWhatsapp, 1);
 }
 
-// Nilai parameter di luar daftar ditolak (bukan diam-diam diabaikan) agar scanner dan klien tahu input itu tidak dipakai
-if ((isset($_GET['tab']) && !in_array($_GET['tab'], ['form', 'cek-tiket'], true))
-    || (isset($_GET['success']) && $_GET['success'] !== '1')) {
-    http_response_code(400);
-    exit('Parameter tidak valid.');
-}
-
-try {
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     // Verifikasi CSRF token sebelum memproses action apapun
     if (!verify_csrf_token()) {
         $_SESSION["flash_message"] = "Terjadi kesalahan, silakan coba lagi.";
         $_SESSION["flash_type"] = "error";
-        permintaanRedirect(BASE_PATH . "/permintaan-data");
+        header("Location: " . BASE_PATH . "/permintaan-data");
+        exit;
     }
 
     $action = (string) ($_POST["action"] ?? "create");
-    if (!in_array($action, ["create", "upload_bukti_pembayaran", "upload_bukti_kuesioner", "upload_hasil_penelitian", "check_ticket"], true)) {
-        http_response_code(400);
-        exit('Parameter tidak valid.');
-    }
     $ticketProtectedActions = ["check_ticket", "upload_bukti_pembayaran", "upload_bukti_kuesioner", "upload_hasil_penelitian"];
     if (in_array($action, $ticketProtectedActions, true)) {
-        $retryAfter = getPermintaanTicketRetryAfter($koneksi);
+        $retryAfter = consumePermintaanTicketAttempt($koneksi);
         if ($retryAfter > 0) {
             $retryMinutes = (int) ceil($retryAfter / 60);
             unset($_SESSION["searched_ticket_no"]);
             $_SESSION["flash_message"] = "Batas percobaan pengecekan tiket tercapai. Silakan coba lagi dalam {$retryMinutes} menit.";
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
         }
     }
 
@@ -348,7 +322,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
             $_SESSION["flash_message"] = implode(" ", $errors);
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data");
+            header("Location: " . BASE_PATH . "/permintaan-data");
+            exit;
         } else {
             $stmt = $koneksi->prepare("INSERT INTO permintaan_data (nama_lengkap, email, file_ktp, no_hp_wa, kebutuhan_data, surat_permohonan, proposal, status, instansi, jabatan, alamat, periode_waktu, lokasi_wilayah, cara_pengambilan, nomor_tiket, status_permintaan, tanggal_permintaan_data, tarif_nol_rupiah, surat_tarif_nol_rupiah, surat_pernyataan_nol_rupiah) VALUES (?, ?, ?, ?, ?, ?, ?, 'belum selesai', ?, ?, ?, ?, ?, ?, ?, 'Diterima', ?, ?, ?, ?)");
             if ($stmt) {
@@ -365,7 +340,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $stmt->close();
                 if ($ok) {
                     $_SESSION["success_ticket"] = $nomorTiket;
-                    permintaanRedirect(BASE_PATH . "/permintaan-data?success=1");
+                    header("Location: " . BASE_PATH . "/permintaan-data?success=1");
+                    exit;
                 } else {
                     foreach ([
                         [$suratPath, "surat_permohonan"],
@@ -397,16 +373,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $_SESSION["flash_type"] = "error";
             }
         }
-        permintaanRedirect(BASE_PATH . "/permintaan-data");
+        header("Location: " . BASE_PATH . "/permintaan-data");
+        exit;
     }
 
     if ($action === "upload_bukti_pembayaran") {
         $tiketNo = normalizePermintaanTicketNumber((string) ($_POST["nomor_tiket"] ?? ""));
         if ($tiketNo === null) {
-            recordPermintaanTicketFailure($koneksi);
             $_SESSION["flash_message"] = "Format e-ticket tidak valid.";
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
         }
 
         $stmtPaymentTicket = $koneksi->prepare(
@@ -433,10 +410,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $stmtPaymentTicket->close();
 
         if (!is_array($paymentTicket) || ($paymentTicket["status_permintaan"] ?? "") !== "Konfirmasi Pembayaran PNBP") {
-            recordPermintaanTicketFailure($koneksi);
             $_SESSION["flash_message"] = "Tiket tidak ditemukan atau belum berada pada tahap pembayaran.";
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
         }
         
         $errors = [];
@@ -469,16 +446,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["flash_type"] = $ok ? "success" : "error";
         }
         $_SESSION["searched_ticket_no"] = $tiketNo;
-        permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+        header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+        exit;
     }
 
     if ($action === "upload_bukti_kuesioner") {
         $tiketNo = normalizePermintaanTicketNumber((string) ($_POST["nomor_tiket"] ?? ""));
         if ($tiketNo === null) {
-            recordPermintaanTicketFailure($koneksi);
             $_SESSION["flash_message"] = "Format e-ticket tidak valid.";
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
         }
 
         $stmtTicket = $koneksi->prepare(
@@ -506,10 +484,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $stmtTicket->close();
 
         if (!is_array($ticketRow) || ($ticketRow["status_permintaan"] ?? "") !== "Pengisian Kuesioner") {
-            recordPermintaanTicketFailure($koneksi);
             $_SESSION["flash_message"] = "Tiket tidak ditemukan atau belum berada pada tahap pengisian kuesioner.";
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
         }
         $isZeroRate = (int) ($ticketRow["tarif_nol_rupiah"] ?? 0) === 1;
         if ($isZeroRate && (
@@ -518,7 +496,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         )) {
             $_SESSION["flash_message"] = "Berkas data dan tenggat hasil penelitian belum tersedia. Silakan hubungi petugas.";
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
         }
         
         $errors = [];
@@ -560,16 +539,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["flash_type"] = count($errors) > 0 ? "error" : "success";
         }
         $_SESSION["searched_ticket_no"] = $tiketNo;
-        permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+        header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+        exit;
     }
 
     if ($action === "upload_hasil_penelitian") {
         $tiketNo = normalizePermintaanTicketNumber((string) ($_POST["nomor_tiket"] ?? ""));
         if ($tiketNo === null) {
-            recordPermintaanTicketFailure($koneksi);
             $_SESSION["flash_message"] = "Format e-ticket tidak valid.";
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
         }
         $errors = [];
         $isZeroRate = false;
@@ -588,9 +568,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
             if ($ticketResult) $ticketResult->free();
             $stmtTicket->close();
-        }
-        if (!isset($ticketRow) || !is_array($ticketRow)) {
-            recordPermintaanTicketFailure($koneksi);
         }
 
         if (!$isZeroRate || !in_array($ticketStatus, ["Terima Data & Unggah Hasil", "Terima Data"], true)) {
@@ -633,38 +610,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 : "Hasil penelitian berhasil diunggah. Permintaan data telah selesai.");
         $_SESSION["flash_type"] = count($errors) > 0 ? "error" : "success";
         $_SESSION["searched_ticket_no"] = $tiketNo;
-        permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
+        header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+        exit;
     }
 
     if ($action === "check_ticket") {
         $tiketNo = normalizePermintaanTicketNumber((string) ($_POST["ticket_no"] ?? ""));
         if ($tiketNo === null) {
-            recordPermintaanTicketFailure($koneksi);
             unset($_SESSION["searched_ticket_no"]);
             $_SESSION["flash_message"] = "Format e-ticket tidak valid.";
             $_SESSION["flash_type"] = "error";
-            permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
-        }
-        $stmtExists = $koneksi->prepare("SELECT 1 FROM permintaan_data WHERE nomor_tiket = ? LIMIT 1");
-        if ($stmtExists) {
-            $stmtExists->bind_param("s", $tiketNo);
-            $stmtExists->execute();
-            $existsResult = $stmtExists->get_result();
-            if ($existsResult instanceof mysqli_result && $existsResult->num_rows === 0) {
-                recordPermintaanTicketFailure($koneksi);
-            }
-            $stmtExists->close();
+            header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+            exit;
         }
         $_SESSION["searched_ticket_no"] = $tiketNo;
-        permintaanRedirect(BASE_PATH . "/permintaan-data?tab=cek-tiket");
-    }
-}
-} catch (PermintaanRenderInPlace $e) {
-    // pesan galat ditampilkan pada respons ini juga
-    if (isset($_SESSION["flash_message"], $_SESSION["flash_type"])) {
-        $message = (string) $_SESSION["flash_message"];
-        $messageType = (string) $_SESSION["flash_type"];
-        unset($_SESSION["flash_message"], $_SESSION["flash_type"]);
+        header("Location: " . BASE_PATH . "/permintaan-data?tab=cek-tiket");
+        exit;
     }
 }
 

@@ -111,16 +111,15 @@ let selectedDayIndex = 0;
 |--------------------------------------------------------------------------
 */
 
-// Tombol Back memulihkan halaman dari cache browser lengkap dengan gaya "pudar" milik klik sebelumnya
+document.addEventListener("DOMContentLoaded", () => {
+    init();
+});
+
 window.addEventListener("pageshow", () => {
     document.querySelectorAll(".kabupaten-card").forEach(card => {
         card.style.opacity = "";
         card.style.transform = "";
     });
-});
-
-document.addEventListener("DOMContentLoaded", () => {
-    init();
 });
 
 function init()
@@ -411,9 +410,8 @@ function bindKabupatenClick()
 
 function navigateToKecamatan(header)
 {
-    const adm2 = encodeURIComponent(header.dataset.adm2 || "");
-    const nama = encodeURIComponent(header.dataset.nama || "");
-    const day  = selectedDayIndex;
+    const adm2 = header.dataset.adm2 || "";
+    const day = selectedDayIndex;
 
     if (!adm2) {
         console.warn("adm2 tidak ditemukan pada elemen kabupaten.");
@@ -429,8 +427,14 @@ function navigateToKecamatan(header)
 
     setTimeout(() => {
         const base = typeof BASE_PATH !== 'undefined' ? BASE_PATH : '';
+        const params = new URLSearchParams({
+            adm2,
+            nama: header.dataset.nama || "",
+            day: String(day)
+        });
+
         window.location.href =
-            `${base}/prakiraan-kecamatan?adm2=${encodeURIComponent(adm2)}&nama=${encodeURIComponent(nama)}&day=${encodeURIComponent(day)}`;
+            `${base}/prakiraan-kecamatan?${params}`;
     }, 120);
 }
 

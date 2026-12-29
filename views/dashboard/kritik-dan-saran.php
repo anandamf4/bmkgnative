@@ -130,7 +130,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             header("Location: " . BASE_PATH . "/dashboard/kritik-dan-saran");
             exit;
         }
-        $rawIds = $_POST["ids"] ?? [];
+        $rawIds = explode(",", (string) ($_POST["ids_csv"] ?? ""));
         if (is_array($rawIds) && count($rawIds) > 0) {
             $cleanIds = array_map("intval", $rawIds);
             $cleanIds = array_values(array_filter($cleanIds, function ($v) { return $v > 0; }));
@@ -231,6 +231,20 @@ $totalPages = max(1, (int) ceil($totalData / $perPage));
 if ($page > $totalPages) $page = $totalPages;
 $offset = ($page - 1) * $perPage;
 
+// Semua ID yang cocok dengan filter (lintas halaman), untuk "pilih semua"
+$allIds = [];
+$stmtIds = $koneksi->prepare("SELECT id FROM kritik_dan_saran WHERE $where");
+if ($stmtIds) {
+    if ($bindTypes !== "") $stmtIds->bind_param($bindTypes, ...$bindValues);
+    $stmtIds->execute();
+    $resIds = $stmtIds->get_result();
+    if ($resIds instanceof mysqli_result) {
+        while ($row = $resIds->fetch_assoc()) $allIds[] = (string) $row["id"];
+        $resIds->free();
+    }
+    $stmtIds->close();
+}
+
 $items = [];
 $stmtData = $koneksi->prepare("SELECT * FROM kritik_dan_saran WHERE $where ORDER BY id DESC LIMIT ? OFFSET ?");
 if ($stmtData) {
@@ -325,6 +339,7 @@ if (isset($_GET["ajax"]) && (int) $_GET["ajax"] === 1) {
         "rowsHtml" => renderKritikSaranRows($items, $offset),
         "paginationHtml" => renderKritikSaranPagination($totalPages, $page, $filterSearch, $filterTglMulai, $filterTglSelesai),
         "totalData" => $totalData,
+        "allIds" => $allIds,
     ]);
     exit;
 }
@@ -598,7 +613,7 @@ $isAdminUser = ($_SESSION['role'] ?? '') === 'admin';
                 <thead>
                     <tr>
                         <?php if ($isAdminUser): ?>
-                        <th style="width: 40px; text-align: center;"><input type="checkbox" id="ks-header-check" class="ks-checkbox"></th>
+                        <th style="width: 40px; text-align: center;"><input type="checkbox" id="ks-header-check" class="ks-checkbox" title="Pilih semua data (semua halaman)" aria-label="Pilih semua data di semua halaman"></th>
                         <?php endif; ?>
                         <th style="text-align: center;">No</th>
                         <th style="text-align: center;">Nama Lengkap</th>
@@ -744,6 +759,11 @@ document.addEventListener("DOMContentLoaded", function () {
             const result = await response.json();
 
             tbodyEl.innerHTML = result.rowsHtml || "";
+            allMatchingIds = result.allIds || [];
+            // Data yang tidak lagi cocok dengan filter dibuang agar tidak ikut diproses
+            const stillMatching = new Set(allMatchingIds);
+            selectedBulkIds.forEach(function (id) { if (!stillMatching.has(id)) selectedBulkIds.delete(id); });
+            updateBulkUI();
             paginationEl.innerHTML = result.paginationHtml || "";
             if (typeof updateBulkUI === "function") updateBulkUI();
 
@@ -808,6 +828,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const idsHolder = document.getElementById("ks-bulk-ids-holder");
 
     const selectedBulkIds = new Set();
+    let allMatchingIds = <?php echo json_encode($allIds); ?>;
 
     function updateBulkUI() {
         const visibleChecks = Array.from(document.querySelectorAll(".ks-item-check"));
@@ -815,19 +836,17 @@ document.addEventListener("DOMContentLoaded", function () {
             ch.checked = selectedBulkIds.has(String(ch.value));
         });
         const totalCount = selectedBulkIds.size;
-        if (countText) countText.textContent = totalCount + " data dipilih";
-        const isAllVisibleChecked = visibleChecks.length > 0 && visibleChecks.every(function (ch) {
-            return selectedBulkIds.has(String(ch.value));
-        });
-        if (headerCheck) headerCheck.checked = isAllVisibleChecked;
+        if (countText) countText.textContent = totalCount + " dari " + allMatchingIds.length + " data dipilih";
+        if (headerCheck) {
+            const isAll = allMatchingIds.length > 0 && allMatchingIds.every(function (id) { return selectedBulkIds.has(id); });
+            headerCheck.checked = isAll;
+            headerCheck.indeterminate = !isAll && selectedBulkIds.size > 0;
+        }
     }
     window.updateBulkUI = updateBulkUI;
 
-    function toggleAllVisible(checked) {
-        document.querySelectorAll(".ks-item-check").forEach(function (ch) {
-            const val = String(ch.value);
-            if (checked) selectedBulkIds.add(val); else selectedBulkIds.delete(val);
-        });
+    function toggleAll(checked) {
+        allMatchingIds.forEach(function (id) { if (checked) selectedBulkIds.add(id); else selectedBulkIds.delete(id); });
         updateBulkUI();
     }
 
@@ -837,7 +856,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     if (headerCheck) {
-        headerCheck.addEventListener("change", function () { toggleAllVisible(headerCheck.checked); });
+        headerCheck.addEventListener("change", function () { toggleAll(headerCheck.checked); });
     }
     if (bulkResetBtn) {
         bulkResetBtn.addEventListener("click", function () { resetBulkSelection(); });
@@ -861,18 +880,16 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
                 const count = selectedBulkIds.size;
                 const confirmMsg = "Yakin ingin menghapus " + count + " data yang dipilih?";
-                if (!confirm(confirmMsg)) return;
+                if (!(action === "bulk_delete" ? (prompt(confirmMsg + " Ketik HAPUS untuk melanjutkan.") || "").trim().toUpperCase() === "HAPUS" : confirm(confirmMsg))) return;
 
                 if (bulkActionInput && idsHolder && bulkForm) {
                     bulkActionInput.value = action;
                     idsHolder.innerHTML = "";
-                    selectedBulkIds.forEach(function (idVal) {
-                        const input = document.createElement("input");
-                        input.type = "hidden";
-                        input.name = "ids[]";
-                        input.value = idVal;
-                        idsHolder.appendChild(input);
-                    });
+                    const input = document.createElement("input");
+                    input.type = "hidden";
+                    input.name = "ids_csv";
+                    input.value = Array.from(selectedBulkIds).join(",");
+                    idsHolder.appendChild(input);
                     bulkForm.submit();
                 }
             });
